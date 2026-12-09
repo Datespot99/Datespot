@@ -27,8 +27,8 @@ export default function PricingSheet({ theme, wide, onClose, onChoose }: {
         transition={{ type: 'spring', damping: 30, stiffness: 320 }}
         className={`relative w-full overflow-y-auto ${wide ? 'max-h-[92vh] max-w-6xl rounded-[32px]' : 'max-h-[92dvh] max-w-md rounded-t-[28px]'}`}
         style={{
-          background: theme.isDark ? '#050505' : '#F5F3F3',
-          border: `1px solid ${theme.isDark ? 'rgba(255,255,255,.12)' : 'rgba(25,68,241,.2)'}`,
+          background: theme.isDark ? '#050505' : '#F1F0EE',
+          border: `1px solid ${theme.isDark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)'}`,
         }}>
         <button onClick={onClose} aria-label="Close plans"
           className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full"
