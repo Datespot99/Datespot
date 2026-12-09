@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { SlotsProvider } from './slots';
-import PricingSection from './Pricing';
+import { SlotsProvider, useSlots } from './slots';
+import PricingSheet from './PricingSheet';
 import PaymentModal from './PaymentModal';
 import { PLANS, formatINR, type PlanId } from './plans';
 import SignupGate from './SignupGate';
@@ -38,7 +38,6 @@ const ACCENT    = '#FFD700';
 const HERO_GRAD = B1;
 
 const LOWEST_PRICE = formatINR(Math.min(...PLANS.map(p => p.amount)));
-const scrollToPricing = () => document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 // ─── Theme system ─────────────────────────────────────────────────────────────
 const DARK_THEME = {
@@ -733,6 +732,26 @@ function FAQ() {
   );
 }
 
+// Small status pill under the main CTA: total slots still open this month across all plans.
+function SlotsCounter() {
+  const T = useT();
+  const { slots } = useSlots();
+  const total = slots.monthly + slots.six + slots.year;
+  return (
+    <div role="status" aria-live="polite"
+      className="inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold leading-4"
+      style={{
+        color: T.DARK,
+        background: T.isDark ? 'rgba(25,68,241,0.10)' : 'rgba(25,68,241,0.06)',
+        border: '1px solid rgba(25,68,241,0.24)',
+      }}>
+      <span className="w-1.5 h-1.5 shrink-0 rounded-full" style={{ background: B1 }} />
+      <strong className="font-extrabold" style={{ color: B1 }}>{total}</strong>
+      <span>{total === 0 ? 'slots left this month' : 'slots left this month across all plans'}</span>
+    </div>
+  );
+}
+
 // ─── Sticky CTA ───────────────────────────────────────────────────────────────
 function StickyCTA({ onJoin }: { onJoin: () => void }) {
   const T = useT();
@@ -775,7 +794,7 @@ function StickyCTA({ onJoin }: { onJoin: () => void }) {
               transition={{ duration: 2, repeat: Infinity, repeatDelay: 1.4, ease: 'easeInOut' }}
               style={{ background: 'rgba(255,255,255,0.14)', width: '60%' }} />
             <div className="relative flex items-center justify-center gap-2 py-3.5 px-3 whitespace-nowrap">
-              <span className="font-extrabold text-white text-[clamp(11px,3.3vw,15px)] tracking-tight shrink-0">View plans · from {LOWEST_PRICE}</span>
+              <span className="font-extrabold text-white text-[clamp(11px,3.3vw,15px)] tracking-tight shrink-0">Join Datespot · from {LOWEST_PRICE}</span>
               <ArrowRight className="w-4 h-4 text-white shrink-0" />
             </div>
           </motion.button>
@@ -789,7 +808,10 @@ function StickyCTA({ onJoin }: { onJoin: () => void }) {
 function MobileApp() {
   const T = useT();
   const [selectedPlan, setSelectedPlan] = useState<PlanId | null>(null);
+  const [showPricing, setShowPricing] = useState(false);
   const [showChat,    setShowChat]    = useState(false);
+  const openPricing = () => setShowPricing(true);
+  const choosePlan = (id: PlanId) => { setShowPricing(false); setSelectedPlan(id); };
   const constraintsRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -814,7 +836,7 @@ function MobileApp() {
           <p className="mx-auto mt-2 max-w-[300px] text-[13px] font-medium leading-snug" style={{ color: T.MUTED }}>
             A Telegram community with group chats, voice calls and in-person meets. Plans from {LOWEST_PRICE}.
           </p>
-          <button type="button" onClick={scrollToPricing}
+          <button type="button" onClick={openPricing}
             className="mt-3.5 inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-extrabold text-white"
             style={{ background: B1, boxShadow: `0 6px 20px ${B1}50` }}>
             View plans <ArrowRight className="h-4 w-4" />
@@ -824,8 +846,31 @@ function MobileApp() {
         {/* Gallery */}
         <GroupPreviewSlider mobile />
 
-        {/* Pricing */}
-        <PricingSection theme={T} onChoose={setSelectedPlan} />
+        {/* Final CTA: opens the pricing popup */}
+        <section className="pt-2 pb-8">
+          <div className="rounded-3xl overflow-hidden" style={{ background: T.CARD_BG, border: '1px solid rgba(25,68,241,0.22)', boxShadow: `0 0 40px ${B1}15` }}>
+            <div className="h-[3px]" style={{ background: HERO_GRAD }} />
+            <div className="px-5 py-5 flex flex-col items-center text-center gap-4">
+              <div className="flex flex-col items-center gap-1">
+                <span className="text-xs font-bold" style={{ color: T.MUTED }}>Plans starting at just</span>
+                <span className="font-black text-4xl leading-none" style={{ color: B1 }}>{LOWEST_PRICE}</span>
+              </div>
+              <motion.button
+                whileTap={{ scale: 0.97 }}
+                onClick={openPricing}
+                className="w-full rounded-xl font-black text-white flex items-center justify-center gap-2 relative overflow-hidden"
+                style={{ background: HERO_GRAD, boxShadow: `0 6px 24px ${B1}50`, padding: '14px 20px' }}>
+                <motion.div className="absolute inset-0"
+                  animate={{ x: ['-100%', '100%'] }}
+                  transition={{ duration: 2.2, repeat: Infinity, repeatDelay: 2, ease: 'easeInOut' }}
+                  style={{ background: 'rgba(255,255,255,0.12)' }} />
+                <span className="text-sm tracking-tight relative z-10">Join Datespot Now</span>
+                <ArrowRight className="w-4 h-4 relative z-10" />
+              </motion.button>
+              <div className="-mt-1"><SlotsCounter /></div>
+            </div>
+          </div>
+        </section>
 
         {/* What You Get */}
         <section className="py-4">
@@ -876,11 +921,12 @@ function MobileApp() {
       </div>
 
       {/* Sticky CTA */}
-      <StickyCTA onJoin={scrollToPricing} />
+      <StickyCTA onJoin={openPricing} />
 
       <AnimatePresence>
+        <AnimatePresence>{showPricing && <PricingSheet theme={T} onChoose={choosePlan} onClose={() => setShowPricing(false)} />}</AnimatePresence>
         {selectedPlan && <PaymentModal planId={selectedPlan} onClose={() => setSelectedPlan(null)} />}
-        {showChat    && <ChatOverlay onClose={() => setShowChat(false)} onOpenPayment={scrollToPricing} />}
+        {showChat    && <ChatOverlay onClose={() => setShowChat(false)} onOpenPayment={openPricing} />}
       </AnimatePresence>
 
       <Toaster position="top-center" toastOptions={{
@@ -945,9 +991,13 @@ export default function App() {
 
 function DesktopWrapper() {
   const [selectedPlan, setSelectedPlan] = useState<PlanId | null>(null);
+  const [showPricing, setShowPricing] = useState(false);
+  const T = useT();
   return (
     <>
-      <DesktopVersion selectedPlan={selectedPlan} onChoosePlan={setSelectedPlan} onClosePayment={() => setSelectedPlan(null)} />
+      <DesktopVersion onOpenPricing={() => setShowPricing(true)} />
+      <AnimatePresence>{showPricing && <PricingSheet theme={T} wide onChoose={id => { setShowPricing(false); setSelectedPlan(id); }} onClose={() => setShowPricing(false)} />}</AnimatePresence>
+      {selectedPlan && <PaymentModal planId={selectedPlan} onClose={() => setSelectedPlan(null)} />}
     </>
   );
 }
@@ -1059,8 +1109,8 @@ function DesktopFAQ() {
 }
 
 // ─── Desktop Version ──────────────────────────────────────────────────────────
-function DesktopVersion({ selectedPlan, onChoosePlan, onClosePayment }: {
-  selectedPlan: PlanId | null; onChoosePlan: (plan: PlanId) => void; onClosePayment: () => void;
+function DesktopVersion({ onOpenPricing }: {
+  onOpenPricing: () => void;
 }) {
   const T = useT();
   return (
@@ -1068,8 +1118,23 @@ function DesktopVersion({ selectedPlan, onChoosePlan, onClosePayment }: {
       <ThemeToggle />
       <DesktopHero />
 
-      {/* Pricing */}
-      <PricingSection theme={T} onChoose={onChoosePlan} wide />
+      {/* Join CTA: opens the pricing popup */}
+      <section className="relative max-w-7xl mx-auto px-8 pt-10 pb-16 text-center isolate">
+        <div aria-hidden="true" className="pointer-events-none absolute -z-10 rounded-[50%]"
+          style={{ width: '92%', height: 230, left: '4%', top: 115,
+            background: T.isDark ? 'rgba(25,68,241,.075)' : 'rgba(25,68,241,.045)' }} />
+        <h2 className="font-black text-4xl mb-2" style={{ color: T.DARK, letterSpacing: '-0.04em' }}>Ready to Join?</h2>
+        <div className="flex items-baseline gap-3 justify-center mb-5">
+          <span className="text-lg font-bold" style={{ color: T.MUTED }}>Plans from</span>
+          <span className="font-black text-5xl leading-none" style={{ color: B1 }}>{LOWEST_PRICE}</span>
+        </div>
+        <button type="button" onClick={onOpenPricing}
+          className="w-full max-w-[360px] rounded-2xl font-extrabold text-white text-base inline-flex items-center justify-center gap-3 px-10 py-4 transition-transform hover:scale-[1.02] active:scale-[.98]"
+          style={{ background: B1, boxShadow: '0 8px 22px rgba(25,68,241,.18)' }}>
+          Join Datespot Now <ArrowRight className="w-5 h-5" />
+        </button>
+        <div className="mt-3"><SlotsCounter /></div>
+      </section>
 
       {/* What You Get — row list */}
       <section className="max-w-5xl mx-auto px-8 pb-12">
@@ -1176,7 +1241,6 @@ function DesktopVersion({ selectedPlan, onChoosePlan, onClosePayment }: {
       <SiteFooter />
 
       <AnimatePresence>
-        {selectedPlan && <PaymentModal planId={selectedPlan} onClose={onClosePayment} />}
       </AnimatePresence>
       <Toaster position="top-center" toastOptions={{
         style: { background: T.CARD_BG, color: T.DARK, borderRadius: '14px', fontSize: '14px', fontWeight: '700', border: `1px solid ${B1}30`, boxShadow: `0 8px 24px ${B1}40` },
