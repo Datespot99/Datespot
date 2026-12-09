@@ -803,19 +803,19 @@ function MobileApp() {
       <div className="max-w-md mx-auto px-4">
 
         {/* Hero (also gives the mobile page its main heading for search engines) */}
-        <section className="pb-2 pt-8 text-center">
-          <div className="mx-auto mb-3 inline-flex items-center rounded-full px-3 py-1 text-[11px] font-extrabold"
+        <section className="pb-1 pt-5 text-center">
+          <div className="mx-auto mb-2 inline-flex items-center rounded-full px-3 py-0.5 text-[10.5px] font-extrabold"
             style={{ color: B1, background: T.isDark ? 'rgba(25,68,241,.13)' : '#FFFFFF', border: '1px solid rgba(25,68,241,.22)' }}>
             Datespot · Bangalore
           </div>
-          <h1 className="text-[34px] font-black leading-[1.08]" style={{ color: T.DARK, letterSpacing: '-0.05em' }}>
+          <h1 className="text-[28px] font-black leading-[1.1]" style={{ color: T.DARK, letterSpacing: '-0.05em' }}>
             Meet people. <span style={{ color: B1 }}>Make connections.</span>
           </h1>
-          <p className="mx-auto mt-3 max-w-xs text-sm font-medium leading-relaxed" style={{ color: T.MUTED }}>
-            Join a Telegram community with group chats, voice calls and chances to meet in person. Plans start at {LOWEST_PRICE}.
+          <p className="mx-auto mt-2 max-w-[300px] text-[13px] font-medium leading-snug" style={{ color: T.MUTED }}>
+            A Telegram community with group chats, voice calls and in-person meets. Plans from {LOWEST_PRICE}.
           </p>
           <button type="button" onClick={scrollToPricing}
-            className="mt-5 inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-extrabold text-white"
+            className="mt-3.5 inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-extrabold text-white"
             style={{ background: B1, boxShadow: `0 6px 20px ${B1}50` }}>
             View plans <ArrowRight className="h-4 w-4" />
           </button>
@@ -828,34 +828,31 @@ function MobileApp() {
         <PricingSection theme={T} onChoose={setSelectedPlan} />
 
         {/* What You Get */}
-        <section className="py-5">
-          <div className="mb-4">
-            <h2 className="font-extrabold text-xl" style={{ color: T.DARK, letterSpacing: '-0.03em' }}>What You Get</h2>
-            <p className="text-xs font-semibold mt-0.5" style={{ color: T.MUTED }}>Everything inside the group</p>
+        <section className="py-4">
+          <div className="mb-3">
+            <h2 className="font-extrabold text-lg" style={{ color: T.DARK, letterSpacing: '-0.03em' }}>What You Get</h2>
           </div>
-          <div className="flex flex-col gap-2.5">
+          <div className="grid grid-cols-2 gap-2">
             {FEAT.map((f, i) => {
               const Icon = f.icon;
               return (
                 <motion.div key={i}
-                  initial={{ opacity: 0, x: -14 }} whileInView={{ opacity: 1, x: 0 }}
+                  initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }} transition={{ delay: i * 0.05 }}
-                  className="flex items-center gap-3.5 rounded-2xl px-4 py-3 relative"
+                  className="relative flex items-center gap-2.5 rounded-xl px-3 py-2.5"
                   style={{ background: T.CARD_BG, border: `1px solid ${f.c1}22`, boxShadow: T.isDark ? 'none' : '0 1px 6px rgba(0,0,0,0.05)' }}>
-                  <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                    style={{ background: `${f.c1}` }}>
-                    <Icon className="w-4.5 h-4.5 text-white" style={{ width: 18, height: 18 }} />
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: f.c1 }}>
+                    <Icon className="text-white" style={{ width: 16, height: 16 }} />
                   </div>
-                  <div className="flex-1">
-                    <div className="font-bold text-[13px]" style={{ color: T.DARK }}>{f.title}</div>
-                    <div className="text-[11px] font-medium mt-0.5" style={{ color: T.MUTED }}>{f.desc}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-[12.5px] font-bold leading-tight" style={{ color: T.DARK }}>
+                      {f.title}
+                      {f.badge && (
+                        <span className="rounded-full px-1.5 text-[8px] font-black" style={{ background: `${f.c1}22`, color: f.c1 }}>{f.badge}</span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-[10.5px] font-medium leading-tight" style={{ color: T.MUTED }}>{f.desc}</div>
                   </div>
-                  {f.badge && (
-                    <span className="text-[8px] font-black px-2 py-0.5 rounded-full shrink-0"
-                      style={{ background: `${f.c1}22`, color: f.c1, border: `1px solid ${f.c1}40` }}>
-                      {f.badge}
-                    </span>
-                  )}
                 </motion.div>
               );
             })}
