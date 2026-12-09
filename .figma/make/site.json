@@ -1,8 +1,8 @@
 {
-  "title": "Datespot",
-  "description": "Connect with real people in a professional Telegram dating group, featuring a seamless payment process, image gallery, and live chat for genuine interactions.",
+  "title": "Datespot Bangalore – Telegram Dating Group | Plans from ₹199",
+  "description": "Private Telegram dating group in Bangalore: group chats, voice calls and meets. Monthly ₹199, 6 Months ₹999, One Year ₹1,999. Pay by UPI.",
   "robots": {
-    "index": false
+    "index": true
   },
   "accessibility": {
     "addBypassLinks": false,
@@ -12,6 +12,7 @@
     "icon": "/favicon.png"
   },
   "openGraph": {
-    "image": "/datespot-logo.webp"
-  }
+    "image": "https://datespot.in/datespot-logo.webp"
+  },
+  "language": "en"
 }

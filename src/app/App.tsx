@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { SHEET_URL, SlotsProvider, useSlots } from './slots';
+import { SlotsProvider } from './slots';
+import PricingSection from './Pricing';
+import PaymentModal from './PaymentModal';
+import { PLANS, formatINR, type PlanId } from './plans';
 import SignupGate from './SignupGate';
 
 import { motion, AnimatePresence } from 'motion/react';
@@ -34,13 +37,8 @@ const B2        = '#0F2DBB';
 const ACCENT    = '#FFD700';
 const HERO_GRAD = B1;
 
-// Shared one-time price for desktop, mobile and UPI payments.
-const PRICING = {
-  desktop: { amount: '899', original: '1999' },
-  mobile:  { amount: '899', original: '1999' },
-} as const;
-type PricingDevice = keyof typeof PRICING;
-const formatPrice = (value: string) => `₹${Number(value).toLocaleString('en-IN')}`;
+const LOWEST_PRICE = formatINR(Math.min(...PLANS.map(p => p.amount)));
+const scrollToPricing = () => document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 // ─── Theme system ─────────────────────────────────────────────────────────────
 const DARK_THEME = {
@@ -503,7 +501,7 @@ function StatsSection() {
 function HowItWorks({ onJoin }: { onJoin: () => void }) {
   const T = useT();
   const steps = [
-    { icon: CreditCard, label: 'Pay Entry Fee', desc: `One-time ${formatPrice(PRICING.mobile.amount)} payment via UPI`, c1: B1, c2: '#FF6B35' },
+    { icon: CreditCard, label: 'Choose a Plan', desc: `Plans from ${LOWEST_PRICE} via UPI`, c1: B1, c2: '#FF6B35' },
     { icon: Send,       label: 'Join Datespot', desc: 'Receive the Telegram group link instantly', c1: '#10B981', c2: '#34D399' },
     { icon: Heart,      label: 'Start Dating',  desc: 'Chat, call & meet verified women', c1: '#EC4899', c2: '#F97316' },
   ];
@@ -735,25 +733,6 @@ function FAQ() {
   );
 }
 
-// A tiny, theme-aware status below the primary CTA (no progress bar).
-function SlotsCounter() {
-  const T = useT();
-  const { slots } = useSlots();
-  return (
-    <div role="status" aria-live="polite"
-      className="inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold leading-4"
-      style={{
-        color: T.DARK,
-        background: T.isDark ? 'rgba(25,68,241,0.10)' : 'rgba(25,68,241,0.06)',
-        border: '1px solid rgba(25,68,241,0.24)',
-      }}>
-      <span className="w-1.5 h-1.5 shrink-0 rounded-full" style={{ background: B1 }} />
-      <strong className="font-extrabold" style={{ color: B1 }}>{slots}</strong>
-      <span>{slots === 0 ? 'slots left' : 'only slots left'}</span>
-    </div>
-  );
-}
-
 // ─── Sticky CTA ───────────────────────────────────────────────────────────────
 function StickyCTA({ onJoin }: { onJoin: () => void }) {
   const T = useT();
@@ -764,7 +743,10 @@ function StickyCTA({ onJoin }: { onJoin: () => void }) {
       const rect = support?.getBoundingClientRect();
       // Hide the sticky join CTA while the Telegram support card is on screen.
       const supportVisible = !!rect && rect.top < window.innerHeight - 90 && rect.bottom > 0;
-      setVisible(window.scrollY > 300 && !supportVisible);
+      // Also hide it while the pricing cards themselves are on screen.
+      const pricingRect = document.getElementById('pricing')?.getBoundingClientRect();
+      const pricingVisible = !!pricingRect && pricingRect.top < window.innerHeight * 0.6 && pricingRect.bottom > 120;
+      setVisible(window.scrollY > 300 && !supportVisible && !pricingVisible);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -793,8 +775,7 @@ function StickyCTA({ onJoin }: { onJoin: () => void }) {
               transition={{ duration: 2, repeat: Infinity, repeatDelay: 1.4, ease: 'easeInOut' }}
               style={{ background: 'rgba(255,255,255,0.14)', width: '60%' }} />
             <div className="relative flex items-center justify-center gap-2 py-3.5 px-3 whitespace-nowrap">
-              <span className="font-extrabold text-white text-[clamp(11px,3.3vw,15px)] tracking-tight shrink-0">Try Now for just {formatPrice(PRICING.mobile.amount)}</span>
-              <span className="text-white/70 text-[11px] line-through shrink-0">{formatPrice(PRICING.mobile.original)}</span>
+              <span className="font-extrabold text-white text-[clamp(11px,3.3vw,15px)] tracking-tight shrink-0">View plans · from {LOWEST_PRICE}</span>
               <ArrowRight className="w-4 h-4 text-white shrink-0" />
             </div>
           </motion.button>
@@ -807,15 +788,9 @@ function StickyCTA({ onJoin }: { onJoin: () => void }) {
 // ─── App ──────────────────────────────────────────────────────────────────────
 function MobileApp() {
   const T = useT();
-  const [showPayment, setShowPayment] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<PlanId | null>(null);
   const [showChat,    setShowChat]    = useState(false);
-  const [paymentType, setPaymentType] = useState<'full' | 'demo'>('full');
   const constraintsRef = useRef<HTMLDivElement>(null);
-
-  const handleJoin = (type: 'full' | 'demo') => {
-    setPaymentType(type);
-    setShowPayment(true);
-  };
 
   return (
     <div ref={constraintsRef} className="min-h-screen w-full relative overflow-x-hidden"
@@ -827,46 +802,30 @@ function MobileApp() {
       {/* Main Content */}
       <div className="max-w-md mx-auto px-4">
 
-        {/* Stats */}
-        <StatsSection />
+        {/* Hero (also gives the mobile page its main heading for search engines) */}
+        <section className="pb-2 pt-8 text-center">
+          <div className="mx-auto mb-3 inline-flex items-center rounded-full px-3 py-1 text-[11px] font-extrabold"
+            style={{ color: B1, background: T.isDark ? 'rgba(25,68,241,.13)' : '#FFFFFF', border: '1px solid rgba(25,68,241,.22)' }}>
+            Datespot · Bangalore
+          </div>
+          <h1 className="text-[34px] font-black leading-[1.08]" style={{ color: T.DARK, letterSpacing: '-0.05em' }}>
+            Meet people. <span style={{ color: B1 }}>Make connections.</span>
+          </h1>
+          <p className="mx-auto mt-3 max-w-xs text-sm font-medium leading-relaxed" style={{ color: T.MUTED }}>
+            Join a Telegram community with group chats, voice calls and chances to meet in person. Plans start at {LOWEST_PRICE}.
+          </p>
+          <button type="button" onClick={scrollToPricing}
+            className="mt-5 inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-extrabold text-white"
+            style={{ background: B1, boxShadow: `0 6px 20px ${B1}50` }}>
+            View plans <ArrowRight className="h-4 w-4" />
+          </button>
+        </section>
 
         {/* Gallery */}
         <GroupPreviewSlider mobile />
 
-        {/* Final CTA */}
-        <section className="pt-2 pb-8">
-          <div className="rounded-3xl overflow-hidden" style={{ background: T.CARD_BG, border: '1px solid rgba(25,68,241,0.22)', boxShadow: `0 0 40px ${B1}15` }}>
-            <div className="h-[3px]" style={{ background: HERO_GRAD }} />
-            <div className="px-5 py-5 flex flex-col items-center text-center gap-4">
-
-
-              {/* Price */}
-              <div className="flex flex-col items-center gap-1">
-                <span className="text-xs font-bold" style={{ color: T.MUTED }}>Try Now for just</span>
-                <div className="flex items-baseline gap-2 justify-center">
-                <span className="font-black text-4xl leading-none" style={{ color: B1 }}>{formatPrice(PRICING.mobile.amount)}</span>
-                <span className="text-base font-bold line-through" style={{ color: T.MUTED }}>{formatPrice(PRICING.mobile.original)}</span>
-                </div>
-              </div>
-
-              {/* CTA Button */}
-              <motion.button
-                whileTap={{ scale: 0.97 }}
-                onClick={() => handleJoin('full')}
-                className="w-full rounded-xl font-black text-white flex items-center justify-center gap-2 relative overflow-hidden"
-                style={{ background: HERO_GRAD, boxShadow: `0 6px 24px ${B1}50`, padding: '14px 20px' }}>
-                <motion.div className="absolute inset-0"
-                  animate={{ x: ['-100%', '100%'] }}
-                  transition={{ duration: 2.2, repeat: Infinity, repeatDelay: 2, ease: 'easeInOut' }}
-                  style={{ background: 'rgba(255,255,255,0.12)' }} />
-                <span className="text-sm tracking-tight relative z-10">Join Datespot Now</span>
-                <ArrowRight className="w-4 h-4 relative z-10" />
-              </motion.button>
-
-              <div className="-mt-1"><SlotsCounter /></div>
-            </div>
-          </div>
-        </section>
+        {/* Pricing */}
+        <PricingSection theme={T} onChoose={setSelectedPlan} />
 
         {/* What You Get */}
         <section className="py-5">
@@ -915,14 +874,16 @@ function MobileApp() {
         {/* FAQ */}
         <FAQ />
 
+        <SiteFooter />
+
       </div>
 
       {/* Sticky CTA */}
-      <StickyCTA onJoin={() => handleJoin('full')} />
+      <StickyCTA onJoin={scrollToPricing} />
 
       <AnimatePresence>
-        {showPayment && <PaymentModal onClose={() => setShowPayment(false)} paymentType={paymentType} device="mobile" />}
-        {showChat    && <ChatOverlay onClose={() => setShowChat(false)} onOpenPayment={() => handleJoin('full')} />}
+        {selectedPlan && <PaymentModal planId={selectedPlan} onClose={() => setSelectedPlan(null)} />}
+        {showChat    && <ChatOverlay onClose={() => setShowChat(false)} onOpenPayment={scrollToPricing} />}
       </AnimatePresence>
 
       <Toaster position="top-center" toastOptions={{
@@ -957,7 +918,11 @@ export default function App() {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
+  // Search-engine and link-preview crawlers cannot fill in the sign-up form, so they are
+  // shown the same public page that members see after signing up.
+  const isCrawler = /bot|crawl|spider|slurp|mediapartners|facebookexternalhit|whatsapp|telegram|preview/i.test(navigator.userAgent);
   const [hasSignedUp, setHasSignedUp] = useState(() => {
+    if (isCrawler) return true;
     try {
       return window.localStorage.getItem('ds_signup_complete_v1') === '1';
     } catch {
@@ -982,15 +947,10 @@ export default function App() {
 }
 
 function DesktopWrapper() {
-  const [showPayment, setShowPayment] = useState(false);
-  const [paymentType, setPaymentType] = useState<'full' | 'demo'>('full');
-  const handleJoin = (type: 'full' | 'demo') => {
-    setPaymentType(type);
-    setShowPayment(true);
-  };
+  const [selectedPlan, setSelectedPlan] = useState<PlanId | null>(null);
   return (
     <>
-      <DesktopVersion onOpenPayment={handleJoin} showPayment={showPayment} onClosePayment={() => setShowPayment(false)} paymentType={paymentType} />
+      <DesktopVersion selectedPlan={selectedPlan} onChoosePlan={setSelectedPlan} onClosePayment={() => setSelectedPlan(null)} />
     </>
   );
 }
@@ -1102,9 +1062,8 @@ function DesktopFAQ() {
 }
 
 // ─── Desktop Version ──────────────────────────────────────────────────────────
-function DesktopVersion({ onOpenPayment, showPayment, onClosePayment, paymentType }: {
-  onOpenPayment: (type: 'full' | 'demo') => void;
-  showPayment: boolean; onClosePayment: () => void; paymentType: 'full' | 'demo';
+function DesktopVersion({ selectedPlan, onChoosePlan, onClosePayment }: {
+  selectedPlan: PlanId | null; onChoosePlan: (plan: PlanId) => void; onClosePayment: () => void;
 }) {
   const T = useT();
   return (
@@ -1112,23 +1071,8 @@ function DesktopVersion({ onOpenPayment, showPayment, onClosePayment, paymentTyp
       <ThemeToggle />
       <DesktopHero />
 
-      {/* Desktop-only join CTA, with no sale or discount promotion. */}
-      <section className="relative max-w-7xl mx-auto px-8 pt-10 pb-16 text-center isolate">
-        <div aria-hidden="true" className="pointer-events-none absolute -z-10 rounded-[50%]"
-          style={{ width: '92%', height: 230, left: '4%', top: 115,
-            background: T.isDark ? 'rgba(25,68,241,.075)' : 'rgba(25,68,241,.045)' }} />
-        <h2 className="font-black text-4xl mb-2" style={{ color: T.DARK, letterSpacing: '-0.04em' }}>Ready to Join?</h2>
-        <div className="flex items-baseline gap-3 justify-center mb-5">
-          <span className="font-black text-5xl leading-none" style={{ color: B1 }}>{formatPrice(PRICING.desktop.amount)}</span>
-          <span className="text-xl font-bold line-through" style={{ color: T.MUTED }}>{formatPrice(PRICING.desktop.original)}</span>
-        </div>
-        <button type="button" onClick={() => onOpenPayment('full')}
-          className="w-full max-w-[360px] rounded-2xl font-extrabold text-white text-base inline-flex items-center justify-center gap-3 px-10 py-4 transition-transform hover:scale-[1.02] active:scale-[.98]"
-          style={{ background: B1, boxShadow: '0 8px 22px rgba(25,68,241,.18)' }}>
-          Join Datespot Now <ArrowRight className="w-5 h-5" />
-        </button>
-        <div className="mt-3"><SlotsCounter /></div>
-      </section>
+      {/* Pricing */}
+      <PricingSection theme={T} onChoose={onChoosePlan} wide />
 
       {/* What You Get — row list */}
       <section className="max-w-5xl mx-auto px-8 pb-12">
@@ -1232,15 +1176,10 @@ function DesktopVersion({ onOpenPayment, showPayment, onClosePayment, paymentTyp
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="max-w-7xl mx-auto px-8 py-8 text-center" style={{ borderTop: `1px solid rgba(25,68,241,0.2)` }}>
-        <p className="text-sm font-semibold" style={{ color: T.MUTED }}>
-          © 2026 Datespot Bangalore · One-time payment · Lifetime access · No hidden fees
-        </p>
-      </footer>
+      <SiteFooter />
 
       <AnimatePresence>
-        {showPayment && <PaymentModal onClose={onClosePayment} paymentType={paymentType} device="desktop" />}
+        {selectedPlan && <PaymentModal planId={selectedPlan} onClose={onClosePayment} />}
       </AnimatePresence>
       <Toaster position="top-center" toastOptions={{
         style: { background: T.CARD_BG, color: T.DARK, borderRadius: '14px', fontSize: '14px', fontWeight: '700', border: `1px solid ${B1}30`, boxShadow: `0 8px 24px ${B1}40` },
@@ -1307,10 +1246,10 @@ function ChatOverlay({ onClose, onOpenPayment }: { onClose: () => void; onOpenPa
               )}
               <div className={`max-w-[78%] flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
                 {msg.type === 'button' ? (
-                  <button onClick={() => { toast.success('Opening payment...'); onClose(); setTimeout(() => onOpenPayment(), 300); }}
+                  <button onClick={() => { toast.success('Showing plans...'); onClose(); setTimeout(() => onOpenPayment(), 300); }}
                     className="px-5 py-2.5 rounded-2xl text-white font-bold text-xs active:scale-95 transition-transform shadow-md"
                     style={{ background: HERO_GRAD }}>
-                    Try Now for just {formatPrice(PRICING.mobile.amount)} <span className="line-through opacity-70">{formatPrice(PRICING.mobile.original)}</span>
+                    See plans from {LOWEST_PRICE}
                   </button>
                 ) : (
                   <div className="px-3.5 py-2.5 text-xs shadow-sm"
@@ -1410,248 +1349,24 @@ function VoiceMessageBubble({ audioSrc, isUser }: { audioSrc?: string; isUser?: 
   );
 }
 
-// ─── Payment Modal ────────────────────────────────────────────────────────────
-type UploadState = 'idle' | 'verifying' | 'details' | 'saving' | 'success';
-
-function PaymentModal({ onClose, paymentType, device }: { onClose: () => void; paymentType: 'full' | 'demo'; device: PricingDevice }) {
-  const { isLive, refresh } = useSlots();
-  const UPI_ID        = 'BHARATPE2R0S0C1D6V46619@unitype';
-  const { amount: AMOUNT, original: ORIGINAL_AMOUNT } = PRICING[device];
-  const TELEGRAM_LINK = 'https://t.me/+CgjgUjhztc1lNDdl';
-  // All lead, screenshot and slot operations use the shared Apps Script URL.
-  const LEADS_WEB_APP_URL = SHEET_URL;
-  const upiUrl        = `upi://pay?pa=${UPI_ID}&pn=Datespot&am=${AMOUNT}&cu=INR`;
-
-  const [uploadState, setUploadState] = useState<UploadState>('idle');
-  const [leadName, setLeadName] = useState('');
-  const [leadPhone, setLeadPhone] = useState('');
-  const screenshotRef = useRef<File | null>(null);
-  const [leadError, setLeadError] = useState('');
-  const [tab, setTab] = useState<'qr' | 'upi'>('qr');
-  // A compact two-minute countdown, without implying the payment price expires.
-  const [secondsLeft, setSecondsLeft] = useState(120);
-  useEffect(() => {
-    if (uploadState !== 'idle' || secondsLeft === 0) return;
-    const id = window.setTimeout(() => setSecondsLeft(value => Math.max(0, value - 1)), 1000);
-    return () => window.clearTimeout(id);
-  }, [secondsLeft, uploadState]);
-  const countdown = `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please choose an image screenshot.');
-      return;
-    }
-    // Inspect the screenshot locally only; the image never leaves the device.
-    setUploadState('verifying');
-    try {
-      await createImageBitmap(file).then(bitmap => bitmap.close());
-      screenshotRef.current = file;
-      setLeadError('');
-      setUploadState('details');
-    } catch {
-      setUploadState('idle');
-      toast.error('Could not read this image. Please choose another screenshot.');
-    }
-  };
-
-  const handleLeadSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const name = leadName.trim();
-    const phone = leadPhone.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
-    if (name.length < 2) { setLeadError('Enter your name.'); return; }
-    if (!/^[6-9]\d{9}$/.test(phone)) { setLeadError('Enter a valid 10-digit Indian mobile number.'); return; }
-    if (!screenshotRef.current) {
-      setLeadError('Please select a payment screenshot first.');
-      return;
-    }
-
-    // The screenshot was checked locally on selection. Do not upload or store
-    // the image or claim that a payment has been verified.
-    setLeadError('');
-    setUploadState('saving');
-    try {
-      if (LEADS_WEB_APP_URL) {
-        // The existing doGet lead handler accepts name and phone. This request
-        // contains no image data; its opaque result cannot prove a Sheet write.
-        const url = new URL(LEADS_WEB_APP_URL);
-        url.searchParams.set('name', name);
-        url.searchParams.set('phone', phone);
-        await fetch(url.toString(), { method: 'GET', mode: 'no-cors', cache: 'no-store' });
-      }
-    } catch (error) {
-      // Lead capture is best effort; do not block the original Telegram flow.
-      console.warn('Lead submission request failed', error);
-    }
-    window.setTimeout(() => {
-      setUploadState('success');
-      window.setTimeout(() => window.location.assign(TELEGRAM_LINK), 1200);
-    }, 1500);
-  };
-
+// ─── Footer with legal links (shared by mobile and desktop) ──────────────────
+function SiteFooter() {
+  const T = useT();
+  const links = [
+    { href: '/privacy/', label: 'Privacy Policy' },
+    { href: '/refund/', label: 'Refund Policy' },
+    { href: '/terms/', label: 'Terms of Use' },
+  ];
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-lg p-4">
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0" onClick={uploadState === 'idle' ? onClose : undefined} />
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0 }}
-        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="relative w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl shadow-2xl bg-white">
-        {uploadState === 'idle' && (
-          <button onClick={onClose} className="absolute top-4 right-4 p-2 rounded-full z-20 hover:bg-gray-100 transition-colors">
-            <X className="w-4 h-4 text-gray-400" />
-          </button>
-        )}
-
-        {/* Header */}
-        <div className="px-4 pt-3 pb-2 flex items-center gap-2.5">
-          <img src="/datespot-logo.webp" alt="Datespot mascot logo"
-            className="w-8 h-8 rounded-lg shrink-0 object-cover" />
-          <div className="flex-1 min-w-0">
-            <div className="font-bold text-sm leading-none text-gray-900">Join Datespot</div>
-            <div className="text-[10px] mt-0.5 font-medium text-gray-400">Lifetime access · Telegram</div>
-          </div>
-          <div className="text-right shrink-0 mr-7">
-            <div className="font-extrabold text-2xl leading-none" style={{ color: B1 }}>{formatPrice(AMOUNT)}</div>
-            <div className="text-[11px] text-gray-400 line-through font-semibold">{formatPrice(ORIGINAL_AMOUNT)}</div>
-          </div>
-        </div>
-
-        <div className="px-4 pb-3">
-          {uploadState === 'idle' && (
-            <>
-              {/* Neutral payment details; no discount or sale expiry claims. */}
-              <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl mb-2" style={{ background: '#EEF2FF', border: '1px solid #D6DFFF' }}>
-                <div className="flex items-center gap-2 min-w-0">
-                  <CreditCard className="w-3.5 h-3.5 shrink-0" style={{ color: B1 }} />
-                  <p className="text-[10px] font-black uppercase tracking-wide" style={{ color: B1 }}>Secure UPI Payment</p>
-                </div>
-                <span aria-label={`Countdown ${countdown}`} role="timer"
-                  className="text-[12px] font-extrabold tabular-nums rounded-md px-2 py-1 shrink-0"
-                  style={{ background: '#FFFFFF', border: '1px solid #D6DFFF', color: '#475569' }}>{countdown}</span>
-              </div>
-              <div className="flex rounded-xl p-1 mb-2" style={{ background: '#F1F4FA' }}>
-                {(['qr', 'upi'] as const).map(t => (
-                  <button key={t} onClick={() => setTab(t)}
-                    className="flex-1 py-1.5 rounded-xl text-xs font-bold transition-all"
-                    style={tab === t ? { background: B1, color: '#FFFFFF' } : { background: 'transparent', color: '#64748B' }}>
-                    {t === 'qr' ? 'Scan QR' : 'UPI ID'}
-                  </button>
-                ))}
-              </div>
-
-              <AnimatePresence mode="wait">
-                {tab === 'qr' ? (
-                  <motion.div key="qr" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <div className="rounded-xl p-2 mb-1 flex items-center justify-center" style={{ background: '#F8FAFC' }}>
-                      <QRCodeSVG value={upiUrl} size={132} level="H" />
-                    </div>
-                    <p className="text-center text-[10px] mb-1 font-medium" style={{ color: "#475569" }}>Scan with any UPI app</p>
-                  </motion.div>
-                ) : (
-                  <motion.div key="upi" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mb-3">
-                    <div className="rounded-2xl p-4 mb-2" style={{ background: '#F8FAFC' }}>
-                      <p className="text-xs font-bold uppercase tracking-wide mb-1.5" style={{ color: "#475569" }}>UPI ID</p>
-                      <p className="font-mono text-sm font-bold break-all mb-4 text-gray-800">{UPI_ID}</p>
-                      <div className="flex gap-2">
-                        <button onClick={() => { navigator.clipboard.writeText(UPI_ID); toast.success('Copied!'); }}
-                          className="flex-1 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-                          style={{ border: `1.5px solid ${B1}`, color: B1, background: 'white' }}>
-                          <Copy className="w-3.5 h-3.5" /> Copy
-                        </button>
-                        <a href={upiUrl}
-                          className="flex-1 py-3 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-                          style={{ background: HERO_GRAD }}
-                          onClick={() => toast.success('Opening UPI app...')}>
-                          <ExternalLink className="w-3.5 h-3.5" /> Pay
-                        </a>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* UPI apps accepted: reference image */}
-              <div className="rounded-lg px-2 py-1 mb-1 max-w-[170px] mx-auto" style={{ background: '#FFFFFF', border: '1px solid #E2E8F0' }}>
-                <img
-                  src="/upi-apps-accepted.webp"
-                  alt="UPI, Paytm, Google Pay and PhonePe accepted"
-                  className="block w-full h-auto max-h-[48px] object-contain mx-auto rounded-md"
-                  loading="lazy"
-                />
-              </div>
-
-              <div className="pt-2 mt-1" style={{ borderTop: `1px solid ${B1}12` }}>
-                <p className="text-center text-[10px] mb-2 font-medium" style={{ color: '#475569' }}>Select your payment screenshot to continue. Payment will be reviewed separately.</p>
-                <input type="file" id="ss-upload" className="hidden" accept="image/*" onChange={handleFileChange} />
-                <label htmlFor="ss-upload"
-                  className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-white font-bold text-sm cursor-pointer active:scale-95 transition-transform"
-                  style={{ background: B1 }}>
-                  <Upload className="w-4 h-4" /> Select Payment Screenshot
-                </label>
-              </div>
-            </>
-          )}
-
-          {uploadState === 'verifying' && (
-            <div className="text-center py-8" role="status">
-              <Loader2 className="w-9 h-9 animate-spin mx-auto mb-3" style={{ color: B1 }} />
-              <p className="font-bold text-gray-900">Checking screenshot...</p>
-              <p className="text-xs text-gray-500 mt-1">Next, enter your name and mobile number</p>
-            </div>
-          )}
-          {uploadState === 'details' && (
-            <form className="py-5 space-y-4" onSubmit={handleLeadSubmit}>
-              <div className="text-center">
-                <CheckCircle className="w-9 h-9 mx-auto mb-2" style={{ color: B1 }} />
-                <h2 className="text-lg font-extrabold text-gray-900">One last step</h2>
-                <p className="text-xs text-gray-500 mt-1">Screenshot selected. Enter your details to continue to Telegram.</p>
-              </div>
-              <div>
-                <label htmlFor="post-payment-name" className="block text-xs font-bold text-gray-700 mb-1.5">Your name</label>
-                <input id="post-payment-name" type="text" autoComplete="name" required maxLength={80}
-                  value={leadName} onChange={e => setLeadName(e.target.value)}
-                  placeholder="Enter your name" className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm text-gray-900 outline-none focus:border-blue-500" />
-              </div>
-              <div>
-                <label htmlFor="post-payment-phone" className="block text-xs font-bold text-gray-700 mb-1.5">Mobile number</label>
-                <div className="flex items-center rounded-xl border border-gray-300 overflow-hidden focus-within:border-blue-500">
-                  <span className="px-3 py-3 bg-gray-50 text-sm font-bold text-gray-600 border-r border-gray-200">+91</span>
-                  <input id="post-payment-phone" type="tel" autoComplete="tel-national" inputMode="numeric" required
-                    maxLength={10} value={leadPhone} onChange={e => setLeadPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    placeholder="10-digit mobile number" className="flex-1 min-w-0 px-3 py-3 text-sm text-gray-900 outline-none" />
-                </div>
-              </div>
-              {leadError && <p role="alert" className="text-xs text-red-600 font-semibold">{leadError}</p>}
-              <button type="submit" className="w-full py-3 rounded-xl text-white text-sm font-bold flex items-center justify-center gap-2" style={{ background: B1 }}>
-                Continue to Telegram <ArrowRight className="w-4 h-4" />
-              </button>
-              <p className="text-[10px] text-center text-gray-500">Screenshot checked on this device only; it won't be uploaded. Payment is not verified.</p>
-              {!LEADS_WEB_APP_URL && <a className="block text-center text-xs font-bold" style={{ color: B1 }} href="https://t.me/subhash8055g" target="_blank" rel="noopener noreferrer">Contact Telegram support</a>}
-            </form>
-          )}
-          {uploadState === 'saving' && (
-            <div className="text-center py-8" role="status">
-              <Loader2 className="w-9 h-9 animate-spin mx-auto mb-3" style={{ color: B1 }} />
-              <p className="font-bold text-gray-900">Checking your details...</p>
-              <p className="text-xs text-gray-500 mt-1">Please don't close this page</p>
-            </div>
-          )}
-          {uploadState === 'success' && (
-            <div className="text-center py-7" role="status">
-              <CheckCircle className="w-10 h-10 mx-auto mb-3" style={{ color: B1 }} />
-              <p className="font-bold text-gray-900">Screenshot selected. Opening Telegram...</p>
-              <p className="text-xs text-gray-500 mt-1 mb-4">If Telegram doesn't open, use the button below.</p>
-              <a href={TELEGRAM_LINK} className="flex items-center justify-center gap-2 w-full py-3 rounded-xl text-white font-bold text-sm" style={{ background: B1 }}>
-                <Send className="w-4 h-4" /> Open Telegram Group <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-              <p className="text-[10px] text-gray-500 mt-3">Screenshot was not uploaded or stored. Payment has not been verified.</p>
-            </div>
-          )}
-
-        </div>
-      </motion.div>
-    </div>
+    <footer className="mx-auto max-w-7xl px-4 pb-24 pt-8 text-center md:px-8 md:pb-8" style={{ borderTop: '1px solid rgba(25,68,241,0.2)' }}>
+      <nav aria-label="Legal" className="mb-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+        {links.map(l => (
+          <a key={l.href} href={l.href} className="text-xs font-bold underline-offset-2 hover:underline" style={{ color: B1 }}>{l.label}</a>
+        ))}
+      </nav>
+      <p className="text-xs font-semibold leading-relaxed" style={{ color: T.MUTED }}>
+        © 2026 Datespot Bangalore · 18+ only · Pay by UPI · Support on Telegram
+      </p>
+    </footer>
   );
 }

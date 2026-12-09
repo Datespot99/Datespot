@@ -10,15 +10,18 @@ const SPREADSHEET_ID = '15GfFqb3MHWjfiqDX9vDyJrm6wX1kqAMFkZR04WNp4iM';
 const SHEET_NAME = 'Leads';
 const TIME_ZONE = 'Asia/Kolkata';
 const MAX_IMAGE_BYTES = 1900000;
-const INITIAL_SLOTS = 26;
-const SLOTS_PROPERTY = 'ds_remaining_slots_v1';
+// Monthly slot quota per plan. Counters reset automatically at the start of each
+// calendar month (Asia/Kolkata) because the month is part of the storage key.
+const PLAN_SLOTS = { monthly: 25, six: 50, year: 100 };
+const PLAN_LABELS = { monthly: 'Monthly (Rs 199)', six: '6 Months (Rs 999)', year: 'One Year (Rs 1999)' };
+const USED_PREFIX = 'ds_used_';
 const RECEIPT_PREFIX = 'ds_receipt_';
-const JOIN_PREFIX = 'ds_join_';
+const JOIN_PREFIX = 'ds_join2_';
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
   // Public, non-sensitive JSONP status for cross-origin browser requests.
-  if (p.action === 'slots') return jsonp_(p.callback, { slots: remainingSlots_() });
+  if (p.action === 'slots') return jsonp_(p.callback, { plans: allRemainingSlots_() });
   if (p.action === 'upload-status') {
     const id = String(p.id || '');
     if (!validReceiptId_(id)) return jsonp_(p.callback, { status: 'error', message: 'Invalid receipt' });
@@ -26,7 +29,7 @@ function doGet(e) {
     const status = receipt === 'saved' ? 'saved' : (receipt && receipt.indexOf('error:') === 0 ? 'error' : 'pending');
     return jsonp_(p.callback, {
       status: status,
-      slots: remainingSlots_(),
+      plans: allRemainingSlots_(),
       ...(status === 'error' ? { message: receipt.slice(6) } : {}),
     });
   }
@@ -63,6 +66,8 @@ function doPost(e) {
   const id = validReceiptId_(providedId) ? providedId : Utilities.getUuid();
   const name = normalizeName_(payload.name);
   const phone = String(payload.phone || '').trim();
+  const plan = String(payload.plan || '');
+  if (!PLAN_SLOTS.hasOwnProperty(plan)) return rejectUpload_(id, 'Invalid plan');
   if (!name || !/^[6-9]\d{9}$/.test(phone)) return rejectUpload_(id, 'Invalid member');
   if (payload.mimeType !== 'image/jpeg') return rejectUpload_(id, 'Unsupported image');
   const encoded = String(payload.image || '');
@@ -80,45 +85,47 @@ function doPost(e) {
     const receiptKey = RECEIPT_PREFIX + id;
     if (props.getProperty(receiptKey) === 'saved') return reply_('OK');
     const sheet = sheet_();
-    // A successful screenshot submission is itself a signup; no separate lead request.
+    const month = monthKey_();
+    const joinedKey = JOIN_PREFIX + plan + '_' + month + '_' + phoneHash_(phone);
+    const alreadyJoined = !!props.getProperty(joinedKey);
+
+    // Never accept a new joining once this plan's monthly quota is used up.
+    if (!alreadyJoined && remainingSlots_(plan) <= 0) {
+      return rejectUpload_(id, 'This plan just sold out for the month. Please contact support on Telegram.');
+    }
+
+    // A successful screenshot submission is itself a signup. Reuse the sign-up row of
+    // this person only if it has no screenshot yet; otherwise add a new row so one
+    // person can buy more than one plan and every payment keeps its own screenshot.
     let row = matchingRow_(sheet, name, phone);
+    if (row >= 2 && sheet.getRange(row, 6).getDisplayValue() === 'View Screenshot') row = -1;
     if (row < 2) {
       row = nextLeadRow_(sheet);
       const dateTime = Utilities.formatDate(new Date(), TIME_ZONE, 'dd-MM hh:mma');
       sheet.getRange(row, 1, 1, 3).setNumberFormat('@').setValues([[dateTime, safe_(name), phone]]);
-      sheet.getRange(row, 1, 1, 6).setVerticalAlignment('middle');
     }
+    sheet.getRange(row, 1, 1, 7).setVerticalAlignment('middle');
+    sheet.getRange(row, 7).setValue(PLAN_LABELS[plan]);
     const cell = sheet.getRange(row, 6);
 
-    // The same screenshot row cannot be used twice to claim a slot.
-    if (cell.getDisplayValue() === 'View Screenshot') {
-      props.setProperty(receiptKey, 'saved');
-      return reply_('OK');
-    }
-
     const timestamp = Utilities.formatDate(new Date(), TIME_ZONE, 'yyyyMMdd_HHmmss');
-    const filename = 'datespot_payment_' + timestamp + '_row_' + row + '.jpg';
+    const filename = 'datespot_payment_' + plan + '_' + timestamp + '_row_' + row + '.jpg';
     const blob = Utilities.newBlob(bytes, 'image/jpeg', filename);
     const file = getProofFolder_().createFile(blob);
     const fileUrl = file.getUrl();
     setScreenshotLink_(cell, fileUrl);
     cell.setNote('Private screenshot: ' + fileUrl);
     sheet.setRowHeight(row, 32);
-    sheet.getImages().filter(img => {
-      const anchor = img.getAnchorCell();
-      return anchor.getRow() === row && anchor.getColumn() === 6;
-    }).forEach(img => img.remove());
     SpreadsheetApp.flush();
 
-    // Only after successful Drive storage + sheet link, count one new
-    // joining per phone. A repeat receipt, signup or re-upload does not
-    // take another slot. The count cannot go below zero.
-    const joinedKey = JOIN_PREFIX + phoneHash_(phone);
+    // Only after the screenshot is stored and linked, take one slot from THIS plan's
+    // monthly quota. A repeat upload by the same phone for the same plan and month
+    // does not take another slot. The count cannot go below zero.
     const updates = {};
     updates[receiptKey] = 'saved';
-    if (!props.getProperty(joinedKey)) {
+    if (!alreadyJoined) {
       updates[joinedKey] = '1';
-      updates[SLOTS_PROPERTY] = String(Math.max(0, remainingSlots_() - 1));
+      updates[usedKey_(plan)] = String(PLAN_SLOTS[plan] - Math.max(0, remainingSlots_(plan) - 1));
     }
     props.setProperties(updates, false);
     return reply_('OK');
@@ -132,12 +139,24 @@ function validReceiptId_(id) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 }
 
-function remainingSlots_() {
-  const stored = PropertiesService.getScriptProperties().getProperty(SLOTS_PROPERTY);
+function monthKey_() {
+  return Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM');
+}
+
+function usedKey_(plan) {
+  return USED_PREFIX + plan + '_' + monthKey_();
+}
+
+function remainingSlots_(plan) {
+  const cap = PLAN_SLOTS[plan];
+  const stored = PropertiesService.getScriptProperties().getProperty(usedKey_(plan));
   // Never initialize the value on a GET: concurrent reads cannot reset a deduction.
-  if (stored === null) return INITIAL_SLOTS;
-  const n = Number(stored);
-  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : INITIAL_SLOTS;
+  const used = stored === null ? 0 : Math.max(0, Math.floor(Number(stored)) || 0);
+  return Math.max(0, cap - used);
+}
+
+function allRemainingSlots_() {
+  return { monthly: remainingSlots_('monthly'), six: remainingSlots_('six'), year: remainingSlots_('year') };
 }
 
 function phoneHash_(phone) {
@@ -244,9 +263,11 @@ function sheet_() {
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
   if (sheet.getLastRow() === 0) {
-    sheet.getRange(1, 1, 1, 6).setValues([['Date', 'Full Name', 'Phone Number', 'Status', 'Notes', 'Payment Screenshot']]);
+    sheet.getRange(1, 1, 1, 7).setValues([['Date', 'Full Name', 'Phone Number', 'Status', 'Notes', 'Payment Screenshot', 'Plan']]);
     sheet.setFrozenRows(1);
   }
+  // Older sheets were created with six columns; add the Plan header once.
+  if (!sheet.getRange(1, 7).getValue()) sheet.getRange(1, 7).setValue('Plan');
   return sheet;
 }
 

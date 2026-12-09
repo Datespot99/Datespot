@@ -2,18 +2,28 @@
 
 New destination: https://docs.google.com/spreadsheets/d/15GfFqb3MHWjfiqDX9vDyJrm6wX1kqAMFkZR04WNp4iM/edit
 
-The **Leads** tab contains: Date, Full Name, Phone Number, Status, Notes, Payment Screenshot.
-The new version saves the screenshot privately in Google Drive, creates the lead, and deducts one of 26 slots per unique phone. A screenshot upload counts as a joining; payment status is **not** verified.
+The **Leads** tab contains: Date, Full Name, Phone Number, Status, Notes, Payment Screenshot, **Plan**.
+
+## How plans and slots work
+
+| Plan | Price | Slots per month |
+|------|-------|-----------------|
+| Monthly | Rs 199 | 25 |
+| 6 Months | Rs 999 | 50 |
+| One Year | Rs 1999 | 100 |
+
+A successful screenshot upload saves the image privately in Google Drive, adds a row with the plan, and takes one slot from **that plan only**. Counters reset automatically on the 1st of every month (Asia/Kolkata). One phone number takes one slot per plan per month (re-uploads do not take another). When a plan reaches 0, further uploads for it are rejected. Payment is **not** verified automatically; check the screenshots in the sheet.
+
+Edit the quotas in `PLAN_SLOTS` (top of `Code.gs`) and in `src/app/plans.ts` together.
 
 ## Deploy before merging the website change
 
-1. Open https://script.google.com and create a **new Apps Script project** (or use the fresh spreadsheet's **Extensions > Apps Script**).
-2. Paste `google-apps-script/Code.gs` into `Code.gs` and save. It is preconfigured for the fresh spreadsheet ID above; authorize access as the spreadsheet owner.
-3. Run `authorizeScreenshotStorage` once and grant Google Sheets and Drive permissions. Ensure the project owner can edit the destination spreadsheet.
-4. Deploy > **New deployment** > **Web app**. Execute as **Me**; Who has access **Anyone**. Copy the new `/exec` URL.
-5. In `src/app/slots.tsx`, replace the `SHEET_URL` with **that new deployment URL**. The payment form imports this same URL; do not use separate endpoints.
-6. Check `/exec?action=slots&callback=dsCheck` returns `dsCheck({"slots":26});` before switching traffic.
-7. Test a real signup from a preview build: select an image, submit a new name/phone, confirm one `Leads` row with the screenshot hyperlink in column F and slots = 25. Retry the **same phone** to confirm it does not reduce again.
-8. After those backend tests pass, merge the pull request. A GitHub commit **does not** deploy Google Apps Script.
+1. Open the Apps Script project that backs the current `/exec` URL (Extensions > Apps Script on the Leads spreadsheet).
+2. Replace its `Code.gs` with `google-apps-script/Code.gs` from this repo and save.
+3. Run `authorizeScreenshotStorage` once and grant Google Sheets and Drive permissions.
+4. Deploy > **Manage deployments** > edit the existing Web app deployment > **New version** > Deploy. Keeping the same deployment keeps the same `/exec` URL, so `SHEET_URL` in `src/app/slots.tsx` needs no change. (If you create a brand new deployment instead, paste its URL into `SHEET_URL`.)
+5. Check `/exec?action=slots&callback=dsCheck` returns `dsCheck({"plans":{"monthly":25,"six":50,"year":100}});`.
+6. Test a real signup from a preview build for each plan: upload an image, submit a name and phone, confirm one `Leads` row with a screenshot link and the plan name, and that only that plan's count dropped by 1.
+7. After those backend tests pass, merge the pull request. A GitHub commit **does not** deploy Google Apps Script.
 
-**Do not merge without deploying and verifying the Apps Script**, or registration will fail. Do not publish a screenshot folder or personal details publicly. Existing leads and screenshot links are untouched in the old spreadsheets. The new counter starts from 26; migrate old join counts manually if the 26 is not the true current remaining count.
+**Do not merge without deploying and verifying the Apps Script**, or the slot cards will show the default counts and uploads will fail. Do not publish the screenshot folder or personal details publicly.
