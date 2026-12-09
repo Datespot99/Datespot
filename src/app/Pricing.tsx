@@ -152,14 +152,14 @@ function PlanCard({ plan, theme, onChoose, index, compact }: {
   );
 }
 
-export default function PricingSection({ theme, onChoose, wide }: {
-  theme: PricingTheme; onChoose: (id: PlanId) => void; wide?: boolean;
+export default function PricingSection({ theme, onChoose, wide, sheet }: {
+  theme: PricingTheme; onChoose: (id: PlanId) => void; wide?: boolean; sheet?: boolean;
 }) {
   const compact = !wide;
   return (
-    <section id="pricing" aria-labelledby="pricing-heading" className={`scroll-mt-6 ${wide ? 'mx-auto max-w-6xl px-8 pb-16 pt-10' : 'pb-5 pt-1'}`}>
-      <div className={wide ? 'mb-8 flex items-start justify-between gap-10' : 'mb-4'}>
-        <h2 id="pricing-heading" className={`font-black uppercase leading-[.95] ${wide ? 'text-[64px]' : 'text-[30px]'}`}
+    <section id="pricing" aria-labelledby="pricing-heading" className={`scroll-mt-6 ${wide ? (sheet ? 'px-8 pb-8 pt-4' : 'mx-auto max-w-6xl px-8 pb-16 pt-10') : 'pb-1 pt-1'}`}>
+      <div className={wide ? 'mb-6 flex items-start justify-between gap-10 pr-12' : 'mb-4'}>
+        <h2 id="pricing-heading" className={`font-black uppercase leading-[.95] ${wide ? (sheet ? 'text-[44px]' : 'text-[64px]') : 'pr-10 text-[28px]'}`}
           style={{ color: theme.DARK, letterSpacing: '-0.045em' }}>
           Simple plans.
         </h2>
