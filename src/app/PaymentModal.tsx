@@ -98,8 +98,10 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
         }),
       });
       const fresh = await waitForScreenshotReceipt(uploadId.current);
-      setConfirmedSlots(fresh);
-      setRemaining(fresh[plan.id]);
+      if (fresh) {
+        setConfirmedSlots(fresh);
+        setRemaining(fresh[plan.id]);
+      }
       setStep('success');
       window.setTimeout(() => window.location.assign(plan.telegramLink), 2200);
     } catch (err) {

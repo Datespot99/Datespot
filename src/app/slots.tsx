@@ -55,13 +55,15 @@ function toPlanSlots(value: SlotReply['plans']): PlanSlots | null {
   return { monthly: value.monthly, six: value.six, year: value.year };
 }
 
-/** Polls the backend until the uploaded screenshot is saved; resolves with the fresh per-plan counts. */
-export async function waitForScreenshotReceipt(id: string): Promise<PlanSlots> {
+/** Polls the backend until the uploaded screenshot is saved; resolves with the fresh per-plan counts (or null if the backend has not been updated). */
+export async function waitForScreenshotReceipt(id: string): Promise<PlanSlots | null> {
   for (let attempt = 0; attempt < 10; attempt++) {
     const response = await requestStatus({ action: 'upload-status', id });
     if (response.status === 'error') throw new Error(response.message || 'Upload not saved');
     const plans = toPlanSlots(response.plans);
-    if (response.status === 'saved' && plans) return plans;
+    // A saved receipt without per-plan counts means an older Apps Script version is still
+    // deployed. The upload itself succeeded, so let the customer continue to Telegram.
+    if (response.status === 'saved') return plans;
     await new Promise<void>(resolve => window.setTimeout(resolve, 1200));
   }
   throw new Error('Upload confirmation timed out. Please contact support on Telegram.');
