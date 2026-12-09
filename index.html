@@ -74,14 +74,29 @@
   </head>
   <body>
     <!-- figma:body-start -->
-    <div id="root"></div>
-    <noscript>
-      <main style="font-family:system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px">
-        <h1>Datespot Bangalore – Telegram dating group</h1>
-        <p>Datespot is a private Telegram community in Bangalore with group chats, voice calls and chances to meet in person. Plans: Monthly ₹199, 6 Months ₹999, One Year ₹1,999. Pay by UPI. Please enable JavaScript to join.</p>
-        <p><a href="/privacy/">Privacy Policy</a> · <a href="/refund/">Refund Policy</a> · <a href="/terms/">Terms of Use</a></p>
+    <div id="root">
+      <!-- Readable fallback for search engines and slow connections. React replaces this when the app loads. -->
+      <main style="max-width:640px;margin:0 auto;padding:32px 20px;background:#000;color:#F5F3F3;min-height:100vh;font-family:system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.6">
+        <p style="color:#6F8CFF;font-weight:700;margin:0 0 8px">Datespot · Bangalore</p>
+        <h1 style="font-size:32px;line-height:1.15;margin:0 0 12px">Datespot Bangalore: Telegram dating group to meet people and make connections</h1>
+        <p style="color:#9AA6C8;margin:0 0 20px">Datespot is a members-only Telegram community in Bangalore with group chats, voice calls and chances to meet in person. Join by choosing a plan and paying with UPI.</p>
+        <h2 style="font-size:22px;margin:24px 0 8px">Plans and pricing</h2>
+        <ul style="padding-left:20px;margin:0 0 20px">
+          <li><strong>Monthly:</strong> ₹199, 25 slots per month</li>
+          <li><strong>6 Months:</strong> ₹999 (₹200 off), 50 slots per month</li>
+          <li><strong>One Year:</strong> ₹1,999 (₹400 off), 100 slots per month</li>
+        </ul>
+        <h2 style="font-size:22px;margin:24px 0 8px">What you get</h2>
+        <ul style="padding-left:20px;margin:0 0 20px">
+          <li>Group chat with daily active members</li>
+          <li>Voice calls to talk before you meet</li>
+          <li>Direct meets: arrange real-life meetups</li>
+          <li>Telegram group link right after payment</li>
+        </ul>
+        <p style="margin:0 0 8px">18+ only. Questions? Message us on <a href="https://t.me/subhash8055g" style="color:#6F8CFF">Telegram</a>.</p>
+        <p style="margin:0"><a href="/privacy/" style="color:#6F8CFF">Privacy Policy</a> · <a href="/refund/" style="color:#6F8CFF">Refund Policy</a> · <a href="/terms/" style="color:#6F8CFF">Terms of Use</a></p>
       </main>
-    </noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
     <!-- figma:body-end -->
   </body>
