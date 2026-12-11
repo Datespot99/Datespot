@@ -14,7 +14,7 @@ type SlotContextValue = {
 
 const SlotsContext = createContext<SlotContextValue | null>(null);
 
-function requestStatus(params: Record<string, string>): Promise<SlotReply> {
+function requestStatus(params: Record<string, string>, timeoutMs = 6500): Promise<SlotReply> {
   if (!SHEET_URL) return Promise.reject(new Error('Slot service is temporarily unavailable'));
   return new Promise((resolve, reject) => {
     // Apps Script JSONP avoids CORS while exposing ONLY the public per-plan counts
@@ -25,7 +25,7 @@ function requestStatus(params: Record<string, string>): Promise<SlotReply> {
     const timeout = window.setTimeout(() => {
       cleanup();
       reject(new Error('Slots service timed out'));
-    }, 6500);
+    }, timeoutMs);
     const cleanup = () => {
       window.clearTimeout(timeout);
       script.remove();
@@ -55,18 +55,32 @@ function toPlanSlots(value: SlotReply['plans']): PlanSlots | null {
   return { monthly: value.monthly, six: value.six, year: value.year };
 }
 
-/** Polls the backend until the uploaded screenshot is saved; resolves with the fresh per-plan counts (or null if the backend has not been updated). */
+/** The backend explicitly refused the upload (for example the plan sold out). */
+export class UploadRejectedError extends Error {}
+
+const sleep = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
+
+/**
+ * Waits for the backend to confirm a screenshot and returns the fresh per-plan counts.
+ * Google Apps Script can be slow, so a slow or failed status request is NOT treated as a
+ * failed upload: only an explicit rejection from the backend throws. If no confirmation
+ * arrives in time the screenshot has still been delivered, so this resolves with null and
+ * the counts refresh on the next poll. Also resolves null if an older script is deployed.
+ */
 export async function waitForScreenshotReceipt(id: string): Promise<PlanSlots | null> {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const response = await requestStatus({ action: 'upload-status', id });
-    if (response.status === 'error') throw new Error(response.message || 'Upload not saved');
-    const plans = toPlanSlots(response.plans);
-    // A saved receipt without per-plan counts means an older Apps Script version is still
-    // deployed. The upload itself succeeded, so let the customer continue to Telegram.
-    if (response.status === 'saved') return plans;
-    await new Promise<void>(resolve => window.setTimeout(resolve, 1200));
+  const deadline = Date.now() + 40000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await requestStatus({ action: 'upload-status', id }, 15000);
+      if (response.status === 'error') throw new UploadRejectedError(response.message || 'Upload was not accepted');
+      if (response.status === 'saved') return toPlanSlots(response.plans);
+    } catch (err) {
+      if (err instanceof UploadRejectedError) throw err;
+      // Transient network or timeout problem: keep waiting.
+    }
+    await sleep(1500);
   }
-  throw new Error('Upload confirmation timed out. Please contact support on Telegram.');
+  return null;
 }
 
 const STORED_SLOTS_KEY = 'ds_last_known_plan_slots_v2';

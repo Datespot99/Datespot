@@ -1,137 +1,225 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Check } from 'lucide-react';
+import { ArrowRight, Check, CalendarClock, Send, ShieldCheck } from 'lucide-react';
 import { PLANS, formatINR, type Plan, type PlanId } from './plans';
 import { useSlots } from './slots';
 
 export type PricingTheme = { DARK: string; MUTED: string; CARD_BG: string; isDark: boolean };
 
 const BLUE = '#1944F1';
-const INK = '#0A0A0A';
+const perMonth = (plan: Plan) => {
+  const months = plan.id === 'monthly' ? 1 : plan.id === 'six' ? 6 : 12;
+  return Math.round(plan.amount / months);
+};
 
-// Flat, outline-only 2D cards. The recommended card flips the page colours
-// (black on light theme, white on dark theme) so it stands out without shadows.
-function PlanCard({ plan, theme, onChoose, index }: {
+function useColors(theme: PricingTheme) {
+  const d = theme.isDark;
+  return {
+    ink: theme.DARK,
+    sub: theme.MUTED,
+    line: d ? 'rgba(255,255,255,.12)' : 'rgba(10,10,10,.12)',
+    surface: d ? '#0F0F12' : '#FFFFFF',
+    soft: d ? 'rgba(255,255,255,.05)' : 'rgba(10,10,10,.04)',
+    blueText: d ? '#8FA8FF' : BLUE,
+  };
+}
+
+// ─── Mobile: one compact selectable list + a single confirm button ───────────
+function CompactPicker({ theme, onChoose }: { theme: PricingTheme; onChoose: (id: PlanId) => void }) {
+  const { slots } = useSlots();
+  const c = useColors(theme);
+  const firstOpen = PLANS.find(p => slots[p.id] > 0)?.id ?? 'six';
+  const [picked, setPicked] = useState<PlanId>(slots.six > 0 ? 'six' : firstOpen);
+  const plan = PLANS.find(p => p.id === picked)!;
+  const soldOut = slots[picked] <= 0;
+
+  return (
+    <div>
+      <h2 id="pricing-heading" className="pr-10 text-xl font-black tracking-tight" style={{ color: c.ink }}>Choose your plan</h2>
+      <p className="mt-0.5 text-xs font-medium" style={{ color: c.sub }}>Pay with UPI. Your Telegram link comes right after.</p>
+
+      <div role="radiogroup" aria-labelledby="pricing-heading" className="mt-3.5 flex flex-col gap-2">
+        {PLANS.map(p => {
+          const left = Math.min(slots[p.id], p.monthlySlots);
+          const out = left <= 0;
+          const on = picked === p.id;
+          return (
+            <button key={p.id} type="button" role="radio" aria-checked={on} disabled={out} onClick={() => setPicked(p.id)}
+              className="relative flex items-center gap-3 rounded-2xl px-3.5 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+              style={{
+                background: on ? (theme.isDark ? 'rgba(25,68,241,.14)' : 'rgba(25,68,241,.06)') : c.surface,
+                border: `1.5px solid ${on ? BLUE : c.line}`,
+              }}>
+              <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full"
+                style={{ border: `1.5px solid ${on ? BLUE : c.sub}`, background: on ? BLUE : 'transparent' }}>
+                {on && <Check className="h-3 w-3 text-white" strokeWidth={3.5} />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="text-[15px] font-extrabold" style={{ color: c.ink }}>{p.name}</span>
+                  {p.recommended && (
+                    <span className="rounded-full px-1.5 py-px text-[9px] font-black uppercase tracking-wide text-white" style={{ background: BLUE }}>Popular</span>
+                  )}
+                </span>
+                <span className="mt-0.5 block text-[11.5px] font-medium" style={{ color: c.sub }}>
+                  {out ? 'Sold out this month' : `₹${perMonth(p)}/mo · ${left} slots left`}
+                </span>
+              </span>
+              <span className="text-right">
+                <span className="block text-lg font-black leading-none" style={{ color: c.ink }}>{formatINR(p.amount)}</span>
+                {p.original && p.savings && (
+                  <span className="mt-1 block text-[10.5px] font-bold" style={{ color: c.blueText }}>
+                    <s className="mr-1 font-medium" style={{ color: c.sub }}>{formatINR(p.original)}</s>Save ₹{p.savings}
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <button type="button" disabled={soldOut} onClick={() => onChoose(picked)}
+        className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-extrabold text-white transition-transform enabled:active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50"
+        style={{ background: BLUE }}>
+        {soldOut ? 'Sold out this month' : <>Continue · {formatINR(plan.amount)} <ArrowRight className="h-4 w-4" /></>}
+      </button>
+      <p className="mt-2.5 text-center text-[10.5px] font-medium" style={{ color: c.sub }}>
+        Non-refundable once the link is delivered ·{' '}
+        <a href="/refund/" className="font-bold underline" style={{ color: c.blueText }}>Refund policy</a>
+      </p>
+    </div>
+  );
+}
+
+// ─── Desktop: three premium cards ─────────────────────────────────────────────
+function PremiumCard({ plan, theme, onChoose, index }: {
   plan: Plan; theme: PricingTheme; onChoose: (id: PlanId) => void; index: number;
 }) {
   const { slots } = useSlots();
+  const c = useColors(theme);
   const left = Math.min(slots[plan.id], plan.monthlySlots);
   const soldOut = left <= 0;
   const pct = Math.round((left / plan.monthlySlots) * 100);
   const hero = !!plan.recommended;
-  const invert = hero;                       // recommended card uses the opposite surface
-  const dark = theme.isDark;
-
-  const surface = invert ? (dark ? '#FFFFFF' : INK) : (dark ? '#0D0D0D' : '#FFFFFF');
-  const ink = invert ? (dark ? INK : '#FFFFFF') : (dark ? '#F5F3F3' : INK);
-  const sub = invert ? (dark ? '#6B7280' : '#A3A3A3') : (dark ? '#8A93A8' : '#7A7A7A');
-  const line = invert ? surface : (dark ? 'rgba(255,255,255,.28)' : INK);
-  const track = invert ? (dark ? '#E5E7EB' : '#2A2A2A') : (dark ? '#26262B' : '#E8E8E8');
-
-  const perLabel = plan.id === 'monthly' ? '/ month' : plan.id === 'six' ? '/ 6 months' : '/ year';
+  const unit = plan.id === 'monthly' ? 'per month' : plan.id === 'six' ? 'for 6 months' : 'for 12 months';
   const bullets = [
-    'Telegram group link right after payment',
+    'Private Telegram community access',
     `Full access for ${plan.duration}`,
-    'Pay securely with any UPI app',
-    `${plan.monthlySlots} slots released every month`,
+    'Link delivered right after payment',
   ];
-
-  const btnBg = soldOut ? (dark ? '#26262B' : '#E8E8E8')
-    : hero ? BLUE : (dark ? '#FFFFFF' : INK);
-  const btnInk = soldOut ? sub : hero ? '#FFFFFF' : (dark ? INK : '#FFFFFF');
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }} transition={{ delay: index * 0.06 }}
+      initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+      transition={{ delay: index * 0.07, duration: 0.4 }}
       aria-label={`${plan.name} plan, ${formatINR(plan.amount)}`}
-      className="relative flex flex-col rounded-[26px] p-5 md:rounded-[30px] md:p-7"
-      style={{ background: surface, color: ink, border: `1px solid ${line}` }}>
-      {hero && (
-        <span className="absolute -top-3 right-5 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold text-white"
-          style={{ background: BLUE }}>Recommended</span>
-      )}
-
-      <h3 className="text-lg font-extrabold md:text-xl">{plan.name}</h3>
-      <p className="mt-0.5 text-sm font-medium" style={{ color: sub }}>{plan.tagline}</p>
-
-      <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-[40px] font-black leading-none tracking-tight md:text-[46px]">{formatINR(plan.amount)}</span>
-        <span className="text-sm font-medium" style={{ color: sub }}>{perLabel}</span>
+      className="relative flex flex-col rounded-3xl p-7"
+      style={{
+        background: hero
+          ? (theme.isDark ? 'linear-gradient(180deg, rgba(25,68,241,.22), rgba(25,68,241,.05) 55%, #0F0F12)' : 'linear-gradient(180deg, rgba(25,68,241,.09), #FFFFFF 55%)')
+          : c.surface,
+        border: `1px solid ${hero ? BLUE : c.line}`,
+        boxShadow: hero ? '0 24px 60px -24px rgba(25,68,241,.55)' : 'none',
+      }}>
+      <div className="flex h-7 items-center justify-between">
+        <span className="text-[11px] font-extrabold uppercase tracking-[.18em]" style={{ color: hero ? c.blueText : c.sub }}>{plan.name}</span>
+        {hero && <span className="rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white" style={{ background: BLUE }}>Most popular</span>}
       </div>
-      {plan.original && plan.savings ? (
-        <div className="mt-2 flex items-center gap-2 text-[13px] font-bold">
-          <span className="line-through" style={{ color: sub }}>{formatINR(plan.original)}</span>
-          <span className="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold text-white" style={{ background: BLUE }}>
-            Save {formatINR(plan.savings)}
-          </span>
-        </div>
-      ) : (
-        <div className="mt-2 h-[26px]" aria-hidden="true" />
-      )}
 
-      <ul className="mt-5 flex flex-col gap-2.5">
+      <div className="mt-5 flex items-baseline gap-2">
+        <span className="text-[52px] font-black leading-none tracking-tight" style={{ color: c.ink }}>{formatINR(plan.amount)}</span>
+      </div>
+      <p className="mt-1.5 text-sm font-medium" style={{ color: c.sub }}>{unit}</p>
+      <div className="mt-3 flex h-6 items-center gap-2 text-[13px] font-bold">
+        {plan.original && plan.savings ? (
+          <>
+            <s className="font-medium" style={{ color: c.sub }}>{formatINR(plan.original)}</s>
+            <span className="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold"
+              style={{ background: 'rgba(25,68,241,.14)', color: c.blueText }}>Save ₹{plan.savings}</span>
+          </>
+        ) : (
+          <span style={{ color: c.sub }}>Flexible, month to month</span>
+        )}
+      </div>
+
+      <div className="my-6 h-px w-full" style={{ background: c.line }} />
+
+      <ul className="flex flex-col gap-3">
         {bullets.map(b => (
-          <li key={b} className="flex items-start gap-2.5 text-[14.5px] font-medium leading-snug">
-            <span className="mt-[1px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full" style={{ background: BLUE }}>
-              <Check className="h-[11px] w-[11px] text-white" strokeWidth={3.5} />
-            </span>
-            {b}
+          <li key={b} className="flex items-center gap-3 text-[14.5px] font-medium" style={{ color: c.ink }}>
+            <Check className="h-4 w-4 shrink-0" strokeWidth={3} style={{ color: BLUE }} /> {b}
           </li>
         ))}
+        <li className="flex items-center gap-3 text-[14.5px] font-medium" style={{ color: c.ink }}>
+          <Check className="h-4 w-4 shrink-0" strokeWidth={3} style={{ color: BLUE }} /> About ₹{perMonth(plan)} per month
+        </li>
       </ul>
 
-      <div className="mt-auto pt-6" role="status" aria-live="polite">
-        <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
-          <span style={{ color: sub }}>Slots this month</span>
-          <span>{soldOut ? 'Sold out' : `${left} of ${plan.monthlySlots} left`}</span>
+      <div className="mt-auto pt-7" role="status" aria-live="polite">
+        <div className="mb-2 flex items-center justify-between text-xs font-bold">
+          <span className="flex items-center gap-1.5" style={{ color: c.sub }}>
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: soldOut ? '#EF4444' : '#22C55E' }} /> Slots this month
+          </span>
+          <span style={{ color: c.ink }}>{soldOut ? 'Sold out' : `${left} / ${plan.monthlySlots} left`}</span>
         </div>
-        <div className="h-[5px] w-full overflow-hidden rounded-full" style={{ background: track }}>
+        <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: c.soft }}>
           <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: BLUE }} />
         </div>
       </div>
 
       <button type="button" disabled={soldOut} onClick={() => onChoose(plan.id)}
-        className="mt-4 w-full rounded-full px-5 py-3.5 text-[15px] font-extrabold transition-opacity enabled:hover:opacity-90 enabled:active:scale-[.99] disabled:cursor-not-allowed md:py-4"
-        style={{ background: btnBg, color: btnInk }}>
-        {soldOut ? 'Sold out this month' : `Choose ${plan.name}`}
+        className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-extrabold transition-all enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+        style={hero
+          ? { background: BLUE, color: '#FFFFFF', boxShadow: '0 10px 24px -8px rgba(25,68,241,.7)' }
+          : { background: 'transparent', color: c.ink, border: `1.5px solid ${theme.isDark ? 'rgba(255,255,255,.3)' : 'rgba(10,10,10,.8)'}` }}>
+        {soldOut ? 'Sold out this month' : <>Get {plan.name} <ArrowRight className="h-4 w-4" /></>}
       </button>
     </motion.article>
   );
 }
 
-export default function PricingSection({ theme, onChoose, wide, sheet }: {
+function PremiumGrid({ theme, onChoose }: { theme: PricingTheme; onChoose: (id: PlanId) => void }) {
+  const c = useColors(theme);
+  const trust = [
+    { icon: ShieldCheck, label: 'Secure UPI payment' },
+    { icon: Send, label: 'Instant Telegram link' },
+    { icon: CalendarClock, label: 'Slots refresh monthly' },
+  ];
+  return (
+    <div className="px-9 pb-7 pt-9">
+      <div className="mb-8 flex items-end justify-between gap-8 pr-10">
+        <div>
+          <p className="text-[11px] font-extrabold uppercase tracking-[.22em]" style={{ color: c.blueText }}>Membership</p>
+          <h2 id="pricing-heading" className="mt-2 text-[40px] font-black leading-none tracking-tight" style={{ color: c.ink }}>Choose your plan</h2>
+          <p className="mt-3 text-[15px] font-medium" style={{ color: c.sub }}>Pick a plan, pay with UPI and join the Datespot Telegram group.</p>
+        </div>
+        <ul className="flex shrink-0 items-center gap-5">
+          {trust.map(({ icon: Icon, label }) => (
+            <li key={label} className="flex items-center gap-2 text-[12.5px] font-bold" style={{ color: c.sub }}>
+              <Icon className="h-4 w-4" style={{ color: BLUE }} /> {label}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="grid grid-cols-3 gap-5">
+        {PLANS.map((plan, i) => <PremiumCard key={plan.id} plan={plan} theme={theme} onChoose={onChoose} index={i} />)}
+      </div>
+      <p className="mt-6 text-center text-xs font-medium" style={{ color: c.sub }}>
+        Prices in INR. Fees are non-refundable once the Telegram link is delivered.{' '}
+        <a href="/refund/" className="font-bold underline" style={{ color: c.blueText }}>Refund policy</a>
+        {' · '}
+        <a href="/terms/" className="font-bold underline" style={{ color: c.blueText }}>Terms</a>
+      </p>
+    </div>
+  );
+}
+
+export default function PricingSection({ theme, onChoose, wide }: {
   theme: PricingTheme; onChoose: (id: PlanId) => void; wide?: boolean; sheet?: boolean;
 }) {
   return (
-    <section id="pricing" aria-labelledby="pricing-heading"
-      className={`scroll-mt-6 ${wide ? (sheet ? 'px-8 pb-6 pt-4' : 'mx-auto max-w-6xl px-8 pb-16 pt-10') : 'pb-1 pt-1'}`}>
-      <div className={wide ? 'mb-7 flex items-start justify-between gap-10 pr-12' : 'mb-5 pr-10'}>
-        <h2 id="pricing-heading"
-          className={`font-black uppercase leading-[.95] ${wide ? (sheet ? 'text-[46px]' : 'text-[64px]') : 'text-[30px]'}`}
-          style={{ color: theme.DARK, letterSpacing: '-0.05em' }}>
-          Simple plans.
-        </h2>
-        {wide && (
-          <p className="max-w-sm pt-1 text-base font-medium leading-relaxed" style={{ color: theme.MUTED }}>
-            Pick a plan, pay with UPI and get your Telegram link right after. Slots refresh every month.
-          </p>
-        )}
-      </div>
-      {!wide && (
-        <p className="-mt-3 mb-5 text-[13px] font-medium leading-snug" style={{ color: theme.MUTED }}>
-          Pick a plan, pay with UPI and get your Telegram link right after. Slots refresh every month.
-        </p>
-      )}
-      <div className={wide ? 'grid grid-cols-3 gap-5 pt-1' : 'flex flex-col gap-5 pt-2'}>
-        {PLANS.map((plan, i) => <PlanCard key={plan.id} plan={plan} theme={theme} onChoose={onChoose} index={i} />)}
-      </div>
-      <p className="mt-5 text-center text-xs font-medium leading-relaxed" style={{ color: theme.MUTED }}>
-        Prices are in INR. Fees are non-refundable once the Telegram link is delivered. No hidden charges.{' '}
-        <a href="/refund/" className="font-bold underline" style={{ color: BLUE }}>Refund policy</a>
-        {' · '}
-        <a href="/terms/" className="font-bold underline" style={{ color: BLUE }}>Terms</a>
-      </p>
+    <section id="pricing" aria-labelledby="pricing-heading">
+      {wide ? <PremiumGrid theme={theme} onChoose={onChoose} /> : <CompactPicker theme={theme} onChoose={onChoose} />}
     </section>
   );
 }
