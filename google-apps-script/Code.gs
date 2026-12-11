@@ -131,7 +131,8 @@ function doPost(e) {
     return reply_('OK');
   } catch (err) {
     console.error('Screenshot upload error: ' + err);
-    return rejectUpload_(id, 'Upload failed. Please retry.');
+    // The short technical cause is stored with the receipt so the site can show it.
+    return rejectUpload_(id, 'Upload failed (' + String(err && err.message || err).slice(0, 120) + ')');
   } finally { lock.releaseLock(); }
 }
 
@@ -213,6 +214,36 @@ function setScreenshotLink_(cell, url) {
 function authorizeScreenshotStorage() {
   const folder = getProofFolder_();
   console.log('Private screenshot folder ready: ' + folder.getName());
+}
+
+/**
+ * Run this in the editor (select diagnoseUpload, press Run) to find out why uploads fail.
+ * It tests every step the upload uses and prints PASS or FAIL for each in the log.
+ */
+function diagnoseUpload() {
+  const steps = [
+    ['Open the Leads sheet', function () { return sheet_().getName(); }],
+    ['Script properties', function () { PropertiesService.getScriptProperties().setProperty('diag_test', '1'); return 'ok'; }],
+    ['Lock service', function () { const l = LockService.getScriptLock(); l.waitLock(5000); l.releaseLock(); return 'ok'; }],
+    ['Open or create the Drive folder', function () { return getProofFolder_().getName(); }],
+    ['Create and delete a test file in Drive', function () {
+      const f = getProofFolder_().createFile(Utilities.newBlob('test', 'text/plain', 'diag.txt'));
+      f.setTrashed(true);
+      return 'ok';
+    }],
+    ['Write a clickable link into the sheet', function () {
+      const cell = sheet_().getRange(1, 20);
+      setScreenshotLink_(cell, 'https://example.com');
+      cell.clear();
+      return 'ok';
+    }]
+  ];
+  let failed = 0;
+  steps.forEach(function (step) {
+    try { console.log('PASS - ' + step[0] + ': ' + step[1]()); }
+    catch (err) { failed++; console.log('FAIL - ' + step[0] + ': ' + err); }
+  });
+  console.log(failed ? failed + ' step(s) FAILED. Fix the first FAIL above.' : 'All steps passed. Uploads should work.');
 }
 
 /**
