@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { FULL_SLOTS, type PlanId, type PlanSlots } from './plans';
 
 // Same deployed Apps Script endpoint used by lead and screenshot submissions.
-export const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyNdvIiiSQWSB_qoFsvaV_zDAUxqhgshs0SGKnh0mGOn2wFGkYXcTKExXx5rLmx160W9w/exec'; // Requires full screenshot-capable Code.gs deployment.
+export const SHEET_URL = 'https://script.google.com/macros/s/AKfycbw0jK19ZFHyodAQBnho4xbSX7hg2qa9MTy6n1XIM0edHc_VxX2J6eno-2COBwAmN1dccg/exec';
 
 type SlotReply = { plans?: Partial<Record<PlanId, number>>; status?: 'saved' | 'error' | 'pending'; message?: string };
 type SlotContextValue = {
