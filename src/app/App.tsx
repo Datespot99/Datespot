@@ -3,7 +3,6 @@ import { SlotsProvider, useSlots } from './slots';
 import PricingSheet from './PricingSheet';
 import PaymentModal from './PaymentModal';
 import { PLANS, formatINR, type PlanId } from './plans';
-import SignupGate from './SignupGate';
 
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -947,17 +946,6 @@ export default function App() {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // Search-engine and link-preview crawlers cannot fill in the sign-up form, so they are
-  // shown the same public page that members see after signing up.
-  const isCrawler = /bot|crawl|spider|slurp|mediapartners|facebookexternalhit|whatsapp|telegram|preview/i.test(navigator.userAgent);
-  const [hasSignedUp, setHasSignedUp] = useState(() => {
-    if (isCrawler) return true;
-    try {
-      return window.localStorage.getItem('ds_signup_complete_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
   return (
     <ThemeProvider>
       <style>{`img {
@@ -967,9 +955,7 @@ export default function App() {
         -webkit-user-drag: none;
       }`}</style>
       <SlotsProvider>
-        {!hasSignedUp ? <SignupGate onComplete={() => setHasSignedUp(true)} /> : (isMobile
-          ? <MobileApp />
-          : <DesktopWrapper />)}
+        {isMobile ? <MobileApp /> : <DesktopWrapper />}
       </SlotsProvider>
     </ThemeProvider>
   );

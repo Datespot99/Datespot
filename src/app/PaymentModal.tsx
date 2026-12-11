@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
 import { SHEET_URL, UploadRejectedError, useSlots, waitForScreenshotReceipt } from './slots';
 import { PLAN_BY_ID, formatINR, type PlanId } from './plans';
-import { loadMember, type Member } from './member';
+import { loadMember, saveMember, type Member } from './member';
 
 const B1 = '#1944F1';
 const UPI_ID = 'BHARATPE2R0S0C1D6V46619@unitype';
@@ -20,8 +20,10 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
   const [step, setStep] = useState<Step>('pay');
   const [tab, setTab] = useState<'qr' | 'upi'>('qr');
   const [error, setError] = useState('');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const saved = useRef(loadMember()).current;
+  const [name, setName] = useState(saved?.name ?? '');
+  const [phone, setPhone] = useState(saved?.phone ?? '');
+  const [isAdult, setIsAdult] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [confirmed, setConfirmed] = useState(true);
   const fileRef = useRef<File | null>(null);
@@ -67,7 +69,7 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
         : err instanceof TypeError
           ? 'No internet connection. Please check your network and try again.'
           : 'Something went wrong. Please try again.');
-      setStep(!rejected && !loadMember() ? 'details' : 'pay');
+      setStep(rejected ? 'pay' : 'details');
     }
   };
 
@@ -77,10 +79,8 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
     if (!file) return;
     if (!file.type.startsWith('image/')) { setError('Please choose an image screenshot.'); return; }
     fileRef.current = file;
-    const member = loadMember();
-    // Normal case: the name and number from sign-up are used, so nothing more is asked.
-    if (member) void upload(member);
-    else setStep('details');
+    // Details are asked only now, after the payment screenshot is chosen.
+    setStep('details');
   };
 
   const handleDetails = (e: React.FormEvent<HTMLFormElement>) => {
@@ -89,7 +89,9 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
     const cleanPhone = phone.replace(/\D/g, '');
     if (cleanName.length < 2) { setError('Enter your name.'); return; }
     if (!/^[6-9]\d{9}$/.test(cleanPhone)) { setError('Enter a valid 10-digit mobile number.'); return; }
-    if (fileRef.current) void upload({ name: cleanName, phone: cleanPhone });
+    if (!isAdult) { setError('Please confirm you are 18 or older.'); return; }
+    saveMember({ name: cleanName, phone: cleanPhone });
+    void upload({ name: cleanName, phone: cleanPhone });
   };
 
   const soldOut = slots[plan.id] <= 0;
@@ -167,7 +169,7 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
               </AnimatePresence>
               <div className="pt-2" style={{ borderTop: `1px solid ${B1}12` }}>
                 <p className="mb-2 text-center text-[11px] font-medium text-slate-600">
-                  After paying, upload your payment screenshot to get your Telegram link.
+                  After paying, upload your payment screenshot to continue.
                 </p>
                 {error && <p role="alert" className="mb-2 text-center text-xs font-semibold text-red-600">{error}</p>}
                 <input type="file" id="ss-upload" className="hidden" accept="image/*" onChange={handleFile} />
@@ -180,8 +182,8 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
           {step === 'details' && (
             <form className="space-y-3 py-3" onSubmit={handleDetails}>
               <div className="text-center">
-                <h2 className="text-base font-extrabold text-gray-900">Confirm your details</h2>
-                <p className="mt-1 text-xs text-gray-500">We couldn&apos;t find your sign-up details on this device.</p>
+                <h2 className="text-base font-extrabold text-gray-900">Almost done</h2>
+                <p className="mt-1 text-xs text-gray-500">Enter your details to get your Telegram link.</p>
               </div>
               <input aria-label="Your name" type="text" autoComplete="name" required maxLength={80} value={name}
                 onChange={e => setName(e.target.value)} placeholder="Your name"
@@ -192,10 +194,17 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
                   onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="Mobile number"
                   className="min-w-0 flex-1 px-3 py-3 text-sm text-gray-900 outline-none" />
               </div>
+              <label className="flex items-center gap-2 text-xs font-medium text-gray-700">
+                <input type="checkbox" checked={isAdult} onChange={e => setIsAdult(e.target.checked)} className="h-4 w-4 accent-[#1944F1]" />
+                I am 18 years or older
+              </label>
               {error && <p role="alert" className="text-xs font-semibold text-red-600">{error}</p>}
               <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-white" style={{ background: B1 }}>
-                Submit <ArrowRight className="h-4 w-4" />
+                Get my Telegram link <ArrowRight className="h-4 w-4" />
               </button>
+              <p className="text-center text-[10px] text-gray-400">
+                By continuing you agree to our <a href="/terms/" className="underline">Terms</a> and <a href="/privacy/" className="underline">Privacy Policy</a>.
+              </p>
             </form>
           )}
 
