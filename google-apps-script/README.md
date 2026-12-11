@@ -28,8 +28,8 @@ Edit the quotas in `PLAN_SLOTS` (top of `Code.gs`) and in `src/app/plans.ts` tog
 
 **Do not merge without deploying and verifying the Apps Script**, or the slot cards will show the default counts and uploads will fail. Do not publish the screenshot folder or personal details publicly.
 
-## If uploads show "Upload failed"
+## Payment screenshots
 
-1. Open the script editor, choose `diagnoseUpload` in the function dropdown and press Run. Accept the permission prompt (Advanced > Go to project > Allow).
-2. Read the log. The first line marked FAIL is the cause. A Drive failure means authorization is missing: run `authorizeScreenshotStorage` and accept the prompt.
-3. After any change, use Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy. Saving the code alone does not update the live site.
+Screenshots are not uploaded or stored anywhere. The site only shows a short "verifying" screen, then sends the member to the Telegram link. The sheet row gets the name, phone, plan and "Verify on Telegram" in the screenshot column, and one slot is taken. Check payments manually in your bank app and Telegram.
+
+No Drive permission is needed. After pasting a new Code.gs use Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.
