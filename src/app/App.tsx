@@ -168,8 +168,8 @@ function GlassBlob({ size, top, left, right, bottom, rotate = 0, rx = '62% 38% 7
 }
 
 // ─── Group Preview Slider ─────────────────────────────────────────────────────
-type PreviewCategory = 'Group' | 'Girls' | 'Direct Meets' | 'Reviews';
-const PREVIEW_CATEGORIES: PreviewCategory[] = ['Group', 'Girls', 'Direct Meets', 'Reviews'];
+type PreviewCategory = 'Group' | 'Reviews';
+const PREVIEW_CATEGORIES: PreviewCategory[] = ['Group', 'Reviews'];
 // Add category-specific images here as the new gallery assets are supplied.
 const PREVIEW_IMAGES: Record<PreviewCategory, string[]> = {
   "Group": [
@@ -178,20 +178,6 @@ const PREVIEW_IMAGES: Record<PreviewCategory, string[]> = {
     "/Group/IMG_8454.PNG",
     "/Group/IMG_8456.PNG",
     "/Group/IMG_8457.PNG",
-  ],
-  "Girls": [
-    "/Girls/_.rohuuu_1769610827_3820094031338996244_65408999696.jpg",
-    "/Girls/_charuhasini__1756210434_3707684309681339645_5753026164.jpg",
-    "/Girls/swara_arya33_1680532593_3072852566772947603_4212973670.jpg",
-    "/Girls/tanvika_annareddy_1740309408_3574296838302072774_3571364442.jpg",
-    "/Girls/the__virgo__diaries_1750414703_3659066193492910596_67530504976.jpg",
-  ],
-  "Direct Meets": [
-    "/Direct%20Meets/700224373_18104842807960597_6945469374557922372_n.jpg",
-    "/Direct%20Meets/RDT_20260727_2358156629055607784070866.jpg",
-    "/Direct%20Meets/RDT_20260809_1425191724017602709332345.jpg",
-    "/Direct%20Meets/RDT_20260814_1604265502324680393758050.jpg",
-    "/Direct%20Meets/RDT_20260814_160625938772001270772049.jpg",
   ],
   "Reviews": [
     "/Reviews/Datespot%20Feedback%20Chat%20in%20WhatsApp%20Dark%20Mode-1.png",
@@ -227,7 +213,7 @@ function GroupPreviewSlider({ mobile = false }: { mobile?: boolean }) {
 
   // Crossfade the screenshots inside fixed phone frames; avoid sliding full images out of the phone.
   const imageTransition = { duration: 0.48, ease: 'easeInOut' as const };
-  const tabIcons = { Group: Users, Girls: Heart, 'Direct Meets': MapPin, Reviews: Star };
+  const tabIcons = { Group: Users, Reviews: Star };
   return (
     <section className={mobile ? 'py-6' : 'py-3'}>
       <div className={mobile ? 'w-full' : 'max-w-5xl mx-auto'}>

@@ -3,43 +3,64 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ArrowRight, CheckCircle, CreditCard, Copy, ExternalLink, Loader2, Send, Upload, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
-import { SHEET_URL, useSlots, waitForScreenshotReceipt } from './slots';
+import { SHEET_URL, UploadRejectedError, useSlots, waitForScreenshotReceipt } from './slots';
 import { PLAN_BY_ID, formatINR, type PlanId } from './plans';
+import { loadMember, type Member } from './member';
 
 const B1 = '#1944F1';
 const UPI_ID = 'BHARATPE2R0S0C1D6V46619@unitype';
 const MAX_UPLOAD_BYTES = 1_400_000; // keeps the base64 payload under the Apps Script limit
 
-type Step = 'pay' | 'checking' | 'details' | 'saving' | 'success';
+type Step = 'pay' | 'details' | 'saving' | 'success';
+
+/** Decodes an image file. Falls back to an <img> element where createImageBitmap is missing. */
+async function loadImage(file: File): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
+  if (typeof createImageBitmap === 'function') {
+    const bmp = await createImageBitmap(file);
+    return { source: bmp, width: bmp.width, height: bmp.height, close: () => bmp.close() };
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return { source: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url) };
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    throw err;
+  }
+}
 
 /** Shrinks any phone screenshot to a JPEG small enough for the backend. */
 async function toJpegBase64(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  let maxSide = 1400;
-  let quality = 0.8;
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas unavailable');
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob: Blob | null = await new Promise(res => canvas.toBlob(res, 'image/jpeg', quality));
-    if (blob && blob.size <= MAX_UPLOAD_BYTES) {
-      bitmap.close();
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      let binary = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      return btoa(binary);
+  const image = await loadImage(file);
+  try {
+    let maxSide = 1400;
+    let quality = 0.8;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Could not process this image.');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image.source, 0, 0, canvas.width, canvas.height);
+      const blob: Blob | null = await new Promise(res => canvas.toBlob(res, 'image/jpeg', quality));
+      if (blob && blob.size <= MAX_UPLOAD_BYTES) {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        return btoa(binary);
+      }
+      maxSide = Math.round(maxSide * 0.8);
+      quality = Math.max(0.5, quality - 0.08);
     }
-    maxSide = Math.round(maxSide * 0.8);
-    quality = Math.max(0.5, quality - 0.08);
+    throw new Error('Image is too large. Please choose a smaller screenshot.');
+  } finally {
+    image.close();
   }
-  bitmap.close();
-  throw new Error('Image is too large. Please choose a smaller screenshot.');
 }
 
 export default function PaymentModal({ planId, onClose }: { planId: PlanId; onClose: () => void }) {
@@ -49,93 +70,101 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
 
   const [step, setStep] = useState<Step>('pay');
   const [tab, setTab] = useState<'qr' | 'upi'>('qr');
+  const [error, setError] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [error, setError] = useState('');
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [confirmed, setConfirmed] = useState(true);
   const fileRef = useRef<File | null>(null);
   const uploadId = useRef(crypto.randomUUID());
 
   // Refresh the live count when the popup opens so a sold-out plan is caught before payment.
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) { toast.error('Please choose an image screenshot.'); return; }
-    setStep('checking');
-    try {
-      await createImageBitmap(file).then(b => b.close());
-      fileRef.current = file;
-      setError('');
-      setStep('details');
-    } catch {
-      setStep('pay');
-      toast.error('Could not read this image. Please choose another screenshot.');
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const cleanName = name.trim().replace(/\s+/g, ' ');
-    const cleanPhone = phone.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
-    if (cleanName.length < 2) { setError('Enter your name.'); return; }
-    if (!/^[6-9]\d{9}$/.test(cleanPhone)) { setError('Enter a valid 10-digit Indian mobile number.'); return; }
-    if (!fileRef.current) { setError('Please select your payment screenshot.'); setStep('pay'); return; }
+  /** Sends the screenshot together with the sign-up details. */
+  const upload = async (file: File, member: Member) => {
     setError('');
     setStep('saving');
     try {
-      const image = await toJpegBase64(fileRef.current);
-      // Apps Script web apps do not answer CORS preflights, so send a simple text/plain POST
-      // and confirm the result by polling the receipt (see waitForScreenshotReceipt).
-      await fetch(SHEET_URL, {
-        method: 'POST', mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'screenshot', uploadId: uploadId.current, plan: plan.id,
-          name: cleanName, phone: cleanPhone, mimeType: 'image/jpeg', image,
-        }),
+      const image = await toJpegBase64(file);
+      const body = JSON.stringify({
+        action: 'screenshot', uploadId: uploadId.current, plan: plan.id,
+        name: member.name, phone: member.phone, mimeType: 'image/jpeg', image,
       });
+      // Apps Script web apps do not answer CORS preflights, so send a simple text/plain POST.
+      // The request is fire-and-forget; one retry covers a brief network drop.
+      const send = () => fetch(SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body });
+      try { await send(); } catch { await sleep(1200); await send(); }
+
       const fresh = await waitForScreenshotReceipt(uploadId.current);
       if (fresh) {
         setConfirmedSlots(fresh);
         setRemaining(fresh[plan.id]);
+        setConfirmed(true);
+      } else {
+        setConfirmed(false);
+        void refresh();
       }
       setStep('success');
       window.setTimeout(() => window.location.assign(plan.telegramLink), 2200);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed. Please try again.');
-      setStep('details');
+      const rejected = err instanceof UploadRejectedError;
+      setError(rejected
+        ? `${err.message}. If you already paid, message us on Telegram and we will sort it out.`
+        : err instanceof TypeError
+          ? 'No internet connection. Please check your network and try again.'
+          : err instanceof Error ? err.message : 'Upload failed. Please try again.');
+      setStep(fileRef.current && !rejected && !loadMember() ? 'details' : 'pay');
     }
   };
 
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { setError('Please choose an image screenshot.'); return; }
+    fileRef.current = file;
+    const member = loadMember();
+    // Normal case: the name and number from sign-up are used, so nothing more is asked.
+    if (member) void upload(file, member);
+    else setStep('details');
+  };
+
+  const handleDetails = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const cleanName = name.trim().replace(/\s+/g, ' ');
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (cleanName.length < 2) { setError('Enter your name.'); return; }
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) { setError('Enter a valid 10-digit mobile number.'); return; }
+    if (fileRef.current) void upload(fileRef.current, { name: cleanName, phone: cleanPhone });
+  };
+
   const soldOut = slots[plan.id] <= 0;
-  const busy = step === 'checking' || step === 'saving' || step === 'success';
+  const busy = step === 'saving' || step === 'success';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-lg">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0"
         onClick={busy ? undefined : onClose} />
       <motion.div role="dialog" aria-modal="true" aria-label={`Join Datespot ${plan.name} plan`}
-        initial={{ scale: 0.9, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0 }}
-        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-2xl">
+        initial={{ scale: 0.95, opacity: 0, y: 16 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0 }}
+        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+        className="relative max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white shadow-2xl">
         {!busy && (
-          <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-20 rounded-full p-2 hover:bg-gray-100">
+          <button onClick={onClose} aria-label="Close" className="absolute right-2.5 top-2.5 z-20 rounded-full p-2 hover:bg-gray-100">
             <X className="h-4 w-4 text-gray-400" />
           </button>
         )}
 
-        <div className="flex items-center gap-2.5 px-4 pb-2 pt-3">
+        <div className="flex items-center gap-2.5 px-4 pb-2 pt-3.5">
           <img src="/datespot-logo.webp" alt="Datespot logo" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-bold leading-none text-gray-900">Join Datespot</div>
-            <div className="mt-0.5 text-[10px] font-medium text-gray-400">{plan.name} plan · {plan.duration} access</div>
+            <div className="text-sm font-bold leading-none text-gray-900">{plan.name} plan</div>
+            <div className="mt-1 text-[10.5px] font-medium text-gray-400">{plan.duration} access</div>
           </div>
           <div className="mr-7 shrink-0 text-right">
             <div className="text-2xl font-extrabold leading-none" style={{ color: B1 }}>{formatINR(plan.amount)}</div>
-            {plan.original && <div className="text-[11px] font-semibold text-gray-400 line-through">{formatINR(plan.original)}</div>}
+            {plan.original && <div className="mt-0.5 text-[11px] font-semibold text-gray-400 line-through">{formatINR(plan.original)}</div>}
           </div>
         </div>
 
@@ -148,15 +177,9 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
             </div>
           ) : (
             <>
-              <div className="mb-2 flex items-center gap-2 rounded-xl px-3 py-1.5" style={{ background: '#EEF2FF', border: '1px solid #D6DFFF' }}>
-                <CreditCard className="h-3.5 w-3.5 shrink-0" style={{ color: B1 }} />
-                <p className="text-[10px] font-black uppercase tracking-wide" style={{ color: B1 }}>
-                  Secure UPI payment · {formatINR(plan.amount)} pre-filled
-                </p>
-              </div>
               <div className="mb-2 flex rounded-xl p-1" style={{ background: '#F1F4FA' }}>
                 {(['qr', 'upi'] as const).map(t => (
-                  <button key={t} onClick={() => setTab(t)} className="flex-1 rounded-xl py-1.5 text-xs font-bold transition-all"
+                  <button key={t} onClick={() => setTab(t)} className="flex-1 rounded-lg py-1.5 text-xs font-bold transition-all"
                     style={tab === t ? { background: B1, color: '#FFFFFF' } : { color: '#64748B' }}>
                     {t === 'qr' ? 'Scan QR' : 'UPI ID'}
                   </button>
@@ -166,9 +189,11 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
                 {tab === 'qr' ? (
                   <motion.div key="qr" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                     <div className="mb-1 flex items-center justify-center rounded-xl p-3" style={{ background: '#F8FAFC' }}>
-                      <QRCodeSVG value={upiUrl} size={150} level="H" />
+                      <QRCodeSVG value={upiUrl} size={148} level="H" />
                     </div>
-                    <p className="mb-2 text-center text-[11px] font-medium text-slate-600">Scan with any UPI app. The amount fills in automatically.</p>
+                    <p className="mb-2 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-slate-600">
+                      <CreditCard className="h-3 w-3" style={{ color: B1 }} /> Scan with any UPI app. {formatINR(plan.amount)} is pre-filled.
+                    </p>
                   </motion.div>
                 ) : (
                   <motion.div key="upi" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mb-3">
@@ -187,74 +212,53 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
                   </motion.div>
                 )}
               </AnimatePresence>
-              <div className="mx-auto mb-2 max-w-[170px] rounded-lg bg-white px-2 py-1" style={{ border: '1px solid #E2E8F0' }}>
-                <img src="/upi-apps-accepted.webp" alt="UPI, Paytm, Google Pay and PhonePe accepted" loading="lazy"
-                  className="mx-auto block h-auto max-h-[48px] w-full rounded-md object-contain" />
-              </div>
-              <div className="mt-1 pt-2" style={{ borderTop: `1px solid ${B1}12` }}>
+              <div className="pt-2" style={{ borderTop: `1px solid ${B1}12` }}>
                 <p className="mb-2 text-center text-[11px] font-medium text-slate-600">
                   After paying, upload your payment screenshot to get your Telegram link.
                 </p>
+                {error && <p role="alert" className="mb-2 text-center text-xs font-semibold text-red-600">{error}</p>}
                 <input type="file" id="ss-upload" className="hidden" accept="image/*" onChange={handleFile} />
                 <label htmlFor="ss-upload" className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold text-white active:scale-95"
-                  style={{ background: B1 }}><Upload className="h-4 w-4" /> Select Payment Screenshot</label>
+                  style={{ background: B1 }}><Upload className="h-4 w-4" /> Upload Payment Screenshot</label>
               </div>
             </>
           ))}
 
-          {step === 'checking' && (
-            <div className="py-8 text-center" role="status">
-              <Loader2 className="mx-auto mb-3 h-9 w-9 animate-spin" style={{ color: B1 }} />
-              <p className="font-bold text-gray-900">Checking screenshot...</p>
-            </div>
-          )}
-
           {step === 'details' && (
-            <form className="space-y-4 py-4" onSubmit={handleSubmit}>
+            <form className="space-y-3 py-3" onSubmit={handleDetails}>
               <div className="text-center">
-                <CheckCircle className="mx-auto mb-2 h-9 w-9" style={{ color: B1 }} />
-                <h2 className="text-lg font-extrabold text-gray-900">One last step</h2>
-                <p className="mt-1 text-xs text-gray-500">Enter your details to reserve your {plan.name} slot.</p>
+                <h2 className="text-base font-extrabold text-gray-900">Confirm your details</h2>
+                <p className="mt-1 text-xs text-gray-500">We couldn&apos;t find your sign-up details on this device.</p>
               </div>
-              <div>
-                <label htmlFor="pay-name" className="mb-1.5 block text-xs font-bold text-gray-700">Your name</label>
-                <input id="pay-name" type="text" autoComplete="name" required maxLength={80} value={name}
-                  onChange={e => setName(e.target.value)} placeholder="Enter your name"
-                  className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm text-gray-900 outline-none focus:border-blue-500" />
-              </div>
-              <div>
-                <label htmlFor="pay-phone" className="mb-1.5 block text-xs font-bold text-gray-700">Mobile number</label>
-                <div className="flex items-center overflow-hidden rounded-xl border border-gray-300 focus-within:border-blue-500">
-                  <span className="border-r border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-600">+91</span>
-                  <input id="pay-phone" type="tel" inputMode="numeric" autoComplete="tel-national" required maxLength={10} value={phone}
-                    onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="10-digit mobile number"
-                    className="min-w-0 flex-1 px-3 py-3 text-sm text-gray-900 outline-none" />
-                </div>
+              <input aria-label="Your name" type="text" autoComplete="name" required maxLength={80} value={name}
+                onChange={e => setName(e.target.value)} placeholder="Your name"
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm text-gray-900 outline-none focus:border-blue-500" />
+              <div className="flex items-center overflow-hidden rounded-xl border border-gray-300 focus-within:border-blue-500">
+                <span className="border-r border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-600">+91</span>
+                <input aria-label="Mobile number" type="tel" inputMode="numeric" autoComplete="tel-national" required maxLength={10} value={phone}
+                  onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="Mobile number"
+                  className="min-w-0 flex-1 px-3 py-3 text-sm text-gray-900 outline-none" />
               </div>
               {error && <p role="alert" className="text-xs font-semibold text-red-600">{error}</p>}
               <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-white" style={{ background: B1 }}>
-                Submit &amp; get Telegram link <ArrowRight className="h-4 w-4" />
+                Submit <ArrowRight className="h-4 w-4" />
               </button>
-              <p className="text-center text-[10px] text-gray-500">
-                Your screenshot is stored privately and used only to confirm your payment. See our{' '}
-                <a href="/privacy/" className="underline">Privacy Policy</a>.
-              </p>
             </form>
           )}
 
           {step === 'saving' && (
             <div className="py-8 text-center" role="status">
               <Loader2 className="mx-auto mb-3 h-9 w-9 animate-spin" style={{ color: B1 }} />
-              <p className="font-bold text-gray-900">Saving your screenshot...</p>
-              <p className="mt-1 text-xs text-gray-500">Please don&apos;t close this page</p>
+              <p className="font-bold text-gray-900">Uploading your screenshot...</p>
+              <p className="mt-1 text-xs text-gray-500">This can take a few seconds. Please don&apos;t close this page.</p>
             </div>
           )}
 
           {step === 'success' && (
             <div className="py-6 text-center" role="status">
               <CheckCircle className="mx-auto mb-3 h-10 w-10" style={{ color: B1 }} />
-              <p className="font-bold text-gray-900">Screenshot submitted. Your slot is reserved.</p>
-              {remaining !== null && (
+              <p className="font-bold text-gray-900">Screenshot received. Welcome to Datespot!</p>
+              {confirmed && remaining !== null && (
                 <p className="mx-auto mt-3 w-fit rounded-xl px-3 py-1.5 text-xs font-bold" style={{ background: '#EEF2FF', color: B1 }}>
                   {plan.name} slots left this month: {remaining} / {plan.monthlySlots}
                 </p>
@@ -270,3 +274,5 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
     </div>
   );
 }
+
+const sleep = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
