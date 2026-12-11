@@ -12,6 +12,7 @@ import {
   Heart, Camera, UserCheck, Tv2, BellRing,
   Lock, Headphones, ChevronDown,
   CreditCard, Send, Sun, Moon,
+  Home as HomeIcon, Tag, HelpCircle,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import confetti from 'canvas-confetti';
@@ -790,123 +791,228 @@ function StickyCTA({ onJoin }: { onJoin: () => void }) {
 }
 
 // ─── App ──────────────────────────────────────────────────────────────────────
-function MobileApp() {
+// ─── Mobile app-style home (mobile only; desktop uses DesktopVersion) ────────
+const APP_THEME: TTheme = { ...DARK_THEME, PAGE_BG: '#05070D', CARD_BG: '#0D1120', DOT_BG: '#05070D', MUTED: '#9AA6C8', isDark: true };
+const ADMIN_TELEGRAM = 'https://t.me/subhash8055g';
+const SHOT_W = 176;
+const SHOT_GAP = 12;
+
+/** Group media first: a swipeable row of real group screenshots over a blurred backdrop. */
+function MobileHeroMedia() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const step = SHOT_W + SHOT_GAP;
+
+  const go = (i: number) => ref.current?.scrollTo({ left: i * step, behavior: 'smooth' });
+
+  useEffect(() => {
+    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => {
+      if (!document.hidden) go((active + 1) % IMAGES.length);
+    }, 4200);
+    return () => window.clearInterval(id);
+  }, [active, paused]);
+
+  return (
+    <div className="relative">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[470px] overflow-hidden" aria-hidden="true">
+        {IMAGES.map((src, i) => (
+          <img key={src} src={src} alt=""
+            className="absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700"
+            style={{ opacity: i === active ? 0.55 : 0, filter: 'blur(22px) saturate(1.3)', transform: 'scale(1.25)' }} />
+        ))}
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(5,7,13,.35) 0%, rgba(5,7,13,.1) 40%, #05070D 100%)' }} />
+      </div>
+
+      <div className="relative flex items-center justify-center gap-2.5 pt-[max(14px,env(safe-area-inset-top))] pb-3">
+        <img src="/datespot-logo.webp" alt="" width={28} height={28} className="h-7 w-7 rounded-lg" />
+        <span className="text-[17px] font-extrabold tracking-tight text-white">Datespot</span>
+      </div>
+
+      <div ref={ref} className="relative flex overflow-x-auto pb-1 pt-1"
+        style={{ gap: SHOT_GAP, paddingInline: `calc(50% - ${SHOT_W / 2}px)`, scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
+        onScroll={e => setActive(Math.max(0, Math.min(IMAGES.length - 1, Math.round(e.currentTarget.scrollLeft / step))))}
+        onTouchStart={() => setPaused(true)} onTouchEnd={() => window.setTimeout(() => setPaused(false), 4000)}>
+        {IMAGES.map((src, i) => (
+          <img key={src} src={src} alt={`Datespot group chat preview ${i + 1}`} width={SHOT_W} height={380}
+            loading={i === 0 ? 'eager' : 'lazy'} draggable={false}
+            className="shrink-0 rounded-[26px] object-cover object-top transition-all duration-500"
+            style={{
+              width: SHOT_W, height: 380, scrollSnapAlign: 'center',
+              border: '1px solid rgba(255,255,255,.16)',
+              boxShadow: '0 18px 40px -16px rgba(0,0,0,.8)',
+              opacity: i === active ? 1 : 0.55, transform: `scale(${i === active ? 1 : 0.92})`,
+            }} />
+        ))}
+      </div>
+
+      <div className="relative mt-2 flex justify-center gap-1.5" aria-hidden="true">
+        {IMAGES.map((_, i) => (
+          <span key={i} className="h-1.5 rounded-full transition-all"
+            style={{ width: i === active ? 18 : 6, background: i === active ? '#FFFFFF' : 'rgba(255,255,255,.3)' }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Reviews with the member's photo beside each one. */
+function MobileReviews() {
   const T = useT();
+  const items = MEMBER_PHOTOS.map((photo, i) => ({ photo, ...REVIEWS[i] }));
+  return (
+    <section id="reviews" className="pt-7" aria-labelledby="member-reviews-heading">
+      <div className="px-4">
+        <h2 id="member-reviews-heading" className="text-lg font-extrabold" style={{ color: T.DARK, letterSpacing: '-0.03em' }}>What members say</h2>
+        <div className="mt-2.5 flex items-center gap-3">
+          <div className="flex">
+            {items.map((m, i) => (
+              <img key={m.photo} src={m.photo} alt="" aria-hidden="true" loading="lazy"
+                className="h-9 w-9 rounded-full object-cover object-center"
+                style={{ border: '2px solid #05070D', marginLeft: i === 0 ? 0 : -10 }} />
+            ))}
+          </div>
+          <span className="text-xs font-semibold" style={{ color: T.MUTED }}>Reviews from Bangalore</span>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-3 overflow-x-auto px-4 pb-1"
+        style={{ scrollSnapType: 'x mandatory', scrollbarWidth: 'none', scrollPaddingInline: 16 }}>
+        {items.map(m => (
+          <figure key={m.name} className="m-0 flex w-[272px] shrink-0 flex-col rounded-3xl p-4"
+            style={{ scrollSnapAlign: 'start', background: T.CARD_BG, border: '1px solid rgba(255,255,255,.08)' }}>
+            <div className="flex items-center gap-3">
+              <img src={m.photo} alt={`${m.name}, Datespot member`} loading="lazy" className="h-11 w-11 shrink-0 rounded-full object-cover object-center"
+                style={{ border: `2px solid ${B1}66` }} />
+              <figcaption className="min-w-0">
+                <div className="truncate text-sm font-extrabold" style={{ color: T.DARK }}>{m.name}</div>
+                <div className="flex items-center gap-1 text-[11px] font-medium" style={{ color: T.MUTED }}><MapPin className="h-3 w-3" />{m.area}</div>
+              </figcaption>
+            </div>
+            <div className="mt-3 flex gap-0.5" aria-label="5 out of 5 stars">
+              {Array.from({ length: 5 }, (_, j) => <Star key={j} className="h-3.5 w-3.5 fill-current" style={{ color: '#F59E0B' }} />)}
+            </div>
+            <blockquote className="m-0 mt-2 text-[13.5px] font-medium leading-relaxed" style={{ color: T.QUOTE }}>&ldquo;{m.text}&rdquo;</blockquote>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Floating app tab bar. The round centre button opens a chat with the admin on Telegram. */
+function MobileNav({ onPlans, plansOpen }: { onPlans: () => void; plansOpen: boolean }) {
+  const [section, setSection] = useState<'home' | 'reviews' | 'faq'>('home');
+  useEffect(() => {
+    const onScroll = () => {
+      const line = window.innerHeight * 0.45;
+      const top = (id: string) => document.getElementById(id)?.getBoundingClientRect().top ?? Infinity;
+      setSection(top('faq') < line ? 'faq' : top('reviews') < line ? 'reviews' : 'home');
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const tab = (key: string, label: string, Icon: React.ElementType, on: boolean, onClick: () => void) => (
+    <button type="button" key={key} onClick={onClick} aria-label={label} aria-current={on ? 'page' : undefined}
+      className="flex h-[50px] w-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[10px] font-bold"
+      style={{ color: on ? '#FFFFFF' : '#9AA6C8', background: on ? 'rgba(255,255,255,.1)' : 'transparent' }}>
+      <Icon className="h-[21px] w-[21px]" strokeWidth={2.1} />{label}
+    </button>
+  );
+  return (
+    <nav aria-label="Main" className="fixed inset-x-0 z-40 mx-auto flex h-[66px] max-w-[362px] items-center justify-between rounded-full px-2"
+      style={{ bottom: 'max(14px, env(safe-area-inset-bottom))', left: 14, right: 14, background: 'rgba(16,20,36,.94)', border: '1px solid rgba(255,255,255,.1)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', boxShadow: '0 12px 30px -10px rgba(0,0,0,.7)' }}>
+      {tab('home', 'Home', HomeIcon, section === 'home' && !plansOpen, () => window.scrollTo({ top: 0, behavior: 'smooth' }))}
+      {tab('reviews', 'Reviews', Star, section === 'reviews' && !plansOpen, () => jump('reviews'))}
+      <a href={ADMIN_TELEGRAM} target="_blank" rel="noopener noreferrer" aria-label="Message the admin on Telegram"
+        className="flex h-[52px] w-[52px] items-center justify-center rounded-full text-white"
+        style={{ background: '#229ED9', boxShadow: '0 8px 22px -6px rgba(34,158,217,.8)' }}>
+        <Send className="h-6 w-6" style={{ marginLeft: -2, marginTop: 1 }} strokeWidth={2.2} />
+      </a>
+      {tab('plans', 'Plans', Tag, plansOpen, onPlans)}
+      {tab('faq', 'FAQ', HelpCircle, section === 'faq' && !plansOpen, () => jump('faq'))}
+    </nav>
+  );
+}
+
+function MobileApp() {
+  const T = APP_THEME;
   const [selectedPlan, setSelectedPlan] = useState<PlanId | null>(null);
   const [showPricing, setShowPricing] = useState(false);
   const [showChat,    setShowChat]    = useState(false);
   const openPricing = () => setShowPricing(true);
   const choosePlan = (id: PlanId) => { setShowPricing(false); setSelectedPlan(id); };
-  const constraintsRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div ref={constraintsRef} className="min-h-screen w-full relative overflow-x-hidden"
-      style={{ ...dotGridStyle(T), fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-      <ThemeToggle />
+    <ThemeCtx.Provider value={{ theme: T, toggle: () => {} }}>
+    <div className="min-h-screen w-full relative overflow-x-hidden pb-28"
+      style={{ background: T.PAGE_BG, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
 
-      {/* Urgency Banner */}
-
-      {/* Main Content */}
-      <div className="max-w-md mx-auto px-4">
-
-        {/* Hero (also gives the mobile page its main heading for search engines) */}
-        <section className="pb-1 pt-5 text-center">
-          <div className="mx-auto mb-2 inline-flex items-center rounded-full px-3 py-0.5 text-[10.5px] font-extrabold"
-            style={{ color: B1, background: T.isDark ? 'rgba(25,68,241,.13)' : '#FFFFFF', border: '1px solid rgba(25,68,241,.22)' }}>
-            Datespot · Bangalore
-          </div>
-          <h1 className="text-[28px] font-black leading-[1.1]" style={{ color: T.DARK, letterSpacing: '-0.05em' }}>
-            Meet people. <span style={{ color: B1 }}>Make connections.</span>
+      {/* Group media first, headline underneath like a caption */}
+      <header>
+        <MobileHeroMedia />
+        <div className="relative px-4 pt-3 text-center">
+          <h1 className="m-0 whitespace-nowrap font-extrabold text-white" style={{ fontSize: 'clamp(17px, 5.7vw, 25px)', letterSpacing: '-0.04em', lineHeight: 1.15 }}>
+            Meet &amp; Date Karnataka women
           </h1>
-          <p className="mx-auto mt-2 max-w-[300px] text-[13px] font-medium leading-snug" style={{ color: T.MUTED }}>
-            A Telegram community with group chats, voice calls and in-person meets. Plans from {LOWEST_PRICE}.
-          </p>
-          <button type="button" onClick={openPricing}
-            className="mt-3.5 inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-extrabold text-white"
-            style={{ background: B1, boxShadow: `0 6px 20px ${B1}50` }}>
-            View plans <ArrowRight className="h-4 w-4" />
-          </button>
-        </section>
+          <p className="mt-1 text-xs font-medium" style={{ color: T.MUTED }}>Private Telegram community in Bangalore · 18+ only</p>
+          <motion.button type="button" onClick={openPricing} whileTap={{ scale: 0.97 }}
+            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-[15px] font-extrabold"
+            style={{ color: '#05070D' }}>
+            Join now · from {LOWEST_PRICE} <ArrowRight className="h-4 w-4" />
+          </motion.button>
+        </div>
+      </header>
 
-        {/* Gallery */}
-        <GroupPreviewSlider mobile />
+      <div className="mx-auto max-w-md">
+        <MobileReviews />
 
-        {/* Final CTA: opens the pricing popup */}
-        <section className="pt-2 pb-8">
-          <div className="rounded-3xl overflow-hidden" style={{ background: T.CARD_BG, border: '1px solid rgba(25,68,241,0.22)', boxShadow: `0 0 40px ${B1}15` }}>
-            <div className="h-[3px]" style={{ background: HERO_GRAD }} />
-            <div className="px-5 py-5 flex flex-col items-center text-center gap-4">
-              <div className="flex flex-col items-center gap-1">
-                <span className="text-xs font-bold" style={{ color: T.MUTED }}>Plans starting at just</span>
-                <span className="font-black text-4xl leading-none" style={{ color: B1 }}>{LOWEST_PRICE}</span>
-              </div>
-              <motion.button
-                whileTap={{ scale: 0.97 }}
-                onClick={openPricing}
-                className="w-full rounded-xl font-black text-white flex items-center justify-center gap-2 relative overflow-hidden"
-                style={{ background: HERO_GRAD, boxShadow: `0 6px 24px ${B1}50`, padding: '14px 20px' }}>
-                <motion.div className="absolute inset-0"
-                  animate={{ x: ['-100%', '100%'] }}
-                  transition={{ duration: 2.2, repeat: Infinity, repeatDelay: 2, ease: 'easeInOut' }}
-                  style={{ background: 'rgba(255,255,255,0.12)' }} />
-                <span className="text-sm tracking-tight relative z-10">Join Datespot Now</span>
-                <ArrowRight className="w-4 h-4 relative z-10" />
-              </motion.button>
-              <div className="-mt-1"><SlotsCounter /></div>
-            </div>
+        {/* Join now */}
+        <section className="px-4 pt-7">
+          <div className="rounded-3xl p-5 text-center" style={{ background: 'linear-gradient(135deg, #1944F1 0%, #4B3BDB 100%)', boxShadow: '0 16px 40px -18px rgba(25,68,241,.9)' }}>
+            <div className="text-xs font-bold text-white/80">Plans starting at just</div>
+            <div className="mt-0.5 text-4xl font-black leading-none text-white">{LOWEST_PRICE}</div>
+            <motion.button type="button" onClick={openPricing} whileTap={{ scale: 0.97 }}
+              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-extrabold" style={{ color: '#05070D' }}>
+              Join Datespot Now <ArrowRight className="h-4 w-4" />
+            </motion.button>
+            <div className="mt-3"><SlotsCounter /></div>
           </div>
         </section>
 
         {/* What You Get */}
-        <section className="py-4">
-          <div className="mb-3">
-            <h2 className="font-extrabold text-lg" style={{ color: T.DARK, letterSpacing: '-0.03em' }}>What You Get</h2>
-          </div>
+        <section className="px-4 pt-7">
+          <h2 className="mb-3 text-lg font-extrabold" style={{ color: T.DARK, letterSpacing: '-0.03em' }}>What you get</h2>
           <div className="grid grid-cols-2 gap-2">
             {FEAT.map((f, i) => {
               const Icon = f.icon;
               return (
-                <motion.div key={i}
-                  initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }} transition={{ delay: i * 0.05 }}
-                  className="relative flex items-center gap-2.5 rounded-xl px-3 py-2.5"
-                  style={{ background: T.CARD_BG, border: `1px solid ${f.c1}22`, boxShadow: T.isDark ? 'none' : '0 1px 6px rgba(0,0,0,0.05)' }}>
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: f.c1 }}>
-                    <Icon className="text-white" style={{ width: 16, height: 16 }} />
+                <div key={i} className="flex items-center gap-2.5 rounded-2xl px-3 py-3"
+                  style={{ background: T.CARD_BG, border: '1px solid rgba(255,255,255,.08)' }}>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: f.c1 }}>
+                    <Icon className="text-white" style={{ width: 17, height: 17 }} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-[12.5px] font-bold leading-tight" style={{ color: T.DARK }}>
                       {f.title}
-                      {f.badge && (
-                        <span className="rounded-full px-1.5 text-[8px] font-black" style={{ background: `${f.c1}22`, color: f.c1 }}>{f.badge}</span>
-                      )}
+                      {f.badge && <span className="rounded-full px-1.5 text-[8px] font-black" style={{ background: `${f.c1}22`, color: f.c1 }}>{f.badge}</span>}
                     </div>
                     <div className="mt-0.5 text-[10.5px] font-medium leading-tight" style={{ color: T.MUTED }}>{f.desc}</div>
                   </div>
-                </motion.div>
+                </div>
               );
             })}
           </div>
         </section>
 
-        {/* Why Trust */}
-        <WhyTrust />
-
-        {/* Meet Admin */}
-        <MeetAdmin />
-
-        {/* Reviews slider */}
-        <ReviewsStrip />
-
-        {/* FAQ */}
-        <FAQ />
+        <div id="faq" className="px-4 pt-6"><FAQ /></div>
 
         <SiteFooter />
-
       </div>
 
-      {/* Sticky CTA */}
-      <StickyCTA onJoin={openPricing} />
+      <MobileNav onPlans={openPricing} plansOpen={showPricing} />
 
       <AnimatePresence>
         <AnimatePresence>{showPricing && <PricingSheet theme={T} onChoose={choosePlan} onClose={() => setShowPricing(false)} />}</AnimatePresence>
@@ -918,6 +1024,7 @@ function MobileApp() {
         style: { background: T.CARD_BG, color: T.DARK, borderRadius: '14px', fontSize: '13px', fontWeight: '700', border: `1px solid ${B1}4D`, boxShadow: `0 8px 24px ${B1}40` },
       }} />
     </div>
+    </ThemeCtx.Provider>
   );
 }
 
