@@ -67,18 +67,18 @@ const sleep = (ms: number) => new Promise<void>(resolve => window.setTimeout(res
  * arrives in time the screenshot has still been delivered, so this resolves with null and
  * the counts refresh on the next poll. Also resolves null if an older script is deployed.
  */
-export async function waitForScreenshotReceipt(id: string): Promise<PlanSlots | null> {
-  const deadline = Date.now() + 40000;
+export async function waitForScreenshotReceipt(id: string, maxMs = 40000, perRequestMs = 15000): Promise<PlanSlots | null> {
+  const deadline = Date.now() + maxMs;
   while (Date.now() < deadline) {
     try {
-      const response = await requestStatus({ action: 'upload-status', id }, 15000);
+      const response = await requestStatus({ action: 'upload-status', id }, perRequestMs);
       if (response.status === 'error') throw new UploadRejectedError(response.message || 'Upload was not accepted');
       if (response.status === 'saved') return toPlanSlots(response.plans);
     } catch (err) {
       if (err instanceof UploadRejectedError) throw err;
       // Transient network or timeout problem: keep waiting.
     }
-    await sleep(1500);
+    await sleep(700);
   }
   return null;
 }

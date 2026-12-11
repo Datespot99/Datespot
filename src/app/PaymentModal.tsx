@@ -9,59 +9,8 @@ import { loadMember, type Member } from './member';
 
 const B1 = '#1944F1';
 const UPI_ID = 'BHARATPE2R0S0C1D6V46619@unitype';
-const MAX_UPLOAD_BYTES = 1_400_000; // keeps the base64 payload under the Apps Script limit
 
 type Step = 'pay' | 'details' | 'saving' | 'success';
-
-/** Decodes an image file. Falls back to an <img> element where createImageBitmap is missing. */
-async function loadImage(file: File): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
-  if (typeof createImageBitmap === 'function') {
-    const bmp = await createImageBitmap(file);
-    return { source: bmp, width: bmp.width, height: bmp.height, close: () => bmp.close() };
-  }
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    return { source: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url) };
-  } catch (err) {
-    URL.revokeObjectURL(url);
-    throw err;
-  }
-}
-
-/** Shrinks any phone screenshot to a JPEG small enough for the backend. */
-async function toJpegBase64(file: File): Promise<string> {
-  const image = await loadImage(file);
-  try {
-    let maxSide = 1400;
-    let quality = 0.8;
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Could not process this image.');
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(image.source, 0, 0, canvas.width, canvas.height);
-      const blob: Blob | null = await new Promise(res => canvas.toBlob(res, 'image/jpeg', quality));
-      if (blob && blob.size <= MAX_UPLOAD_BYTES) {
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        let binary = '';
-        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-        return btoa(binary);
-      }
-      maxSide = Math.round(maxSide * 0.8);
-      quality = Math.max(0.5, quality - 0.08);
-    }
-    throw new Error('Image is too large. Please choose a smaller screenshot.');
-  } finally {
-    image.close();
-  }
-}
 
 export default function PaymentModal({ planId, onClose }: { planId: PlanId; onClose: () => void }) {
   const plan = PLAN_BY_ID[planId];
@@ -81,22 +30,26 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
   // Refresh the live count when the popup opens so a sold-out plan is caught before payment.
   useEffect(() => { void refresh(); }, [refresh]);
 
-  /** Sends the screenshot together with the sign-up details. */
-  const upload = async (file: File, member: Member) => {
+  /**
+   * The screenshot is never uploaded or stored; it is only used as a "I have paid" step.
+   * A short verifying screen is shown, the sign-up details are recorded with the plan
+   * (which also takes one slot), and the Telegram link is opened. Payments are checked
+   * manually later.
+   */
+  const upload = async (member: Member) => {
     setError('');
     setStep('saving');
     try {
-      const image = await toJpegBase64(file);
       const body = JSON.stringify({
         action: 'screenshot', uploadId: uploadId.current, plan: plan.id,
-        name: member.name, phone: member.phone, mimeType: 'image/jpeg', image,
+        name: member.name, phone: member.phone,
       });
       // Apps Script web apps do not answer CORS preflights, so send a simple text/plain POST.
-      // The request is fire-and-forget; one retry covers a brief network drop.
       const send = () => fetch(SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body });
-      try { await send(); } catch { await sleep(1200); await send(); }
+      try { await send(); } catch { await sleep(800); await send(); }
 
-      const fresh = await waitForScreenshotReceipt(uploadId.current);
+      // Show "verifying" for at least 1.8s; wait at most ~5s in total for the slot count.
+      const [fresh] = await Promise.all([waitForScreenshotReceipt(uploadId.current, 5000, 4000), sleep(1800)]);
       if (fresh) {
         setConfirmedSlots(fresh);
         setRemaining(fresh[plan.id]);
@@ -106,15 +59,15 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
         void refresh();
       }
       setStep('success');
-      window.setTimeout(() => window.location.assign(plan.telegramLink), 2200);
+      window.setTimeout(() => window.location.assign(plan.telegramLink), 1600);
     } catch (err) {
       const rejected = err instanceof UploadRejectedError;
       setError(rejected
-        ? `${err.message}. If you already paid, message us on Telegram and we will sort it out.`
+        ? err.message
         : err instanceof TypeError
           ? 'No internet connection. Please check your network and try again.'
-          : err instanceof Error ? err.message : 'Upload failed. Please try again.');
-      setStep(fileRef.current && !rejected && !loadMember() ? 'details' : 'pay');
+          : 'Something went wrong. Please try again.');
+      setStep(!rejected && !loadMember() ? 'details' : 'pay');
     }
   };
 
@@ -126,7 +79,7 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
     fileRef.current = file;
     const member = loadMember();
     // Normal case: the name and number from sign-up are used, so nothing more is asked.
-    if (member) void upload(file, member);
+    if (member) void upload(member);
     else setStep('details');
   };
 
@@ -136,7 +89,7 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
     const cleanPhone = phone.replace(/\D/g, '');
     if (cleanName.length < 2) { setError('Enter your name.'); return; }
     if (!/^[6-9]\d{9}$/.test(cleanPhone)) { setError('Enter a valid 10-digit mobile number.'); return; }
-    if (fileRef.current) void upload(fileRef.current, { name: cleanName, phone: cleanPhone });
+    if (fileRef.current) void upload({ name: cleanName, phone: cleanPhone });
   };
 
   const soldOut = slots[plan.id] <= 0;
@@ -249,15 +202,15 @@ export default function PaymentModal({ planId, onClose }: { planId: PlanId; onCl
           {step === 'saving' && (
             <div className="py-8 text-center" role="status">
               <Loader2 className="mx-auto mb-3 h-9 w-9 animate-spin" style={{ color: B1 }} />
-              <p className="font-bold text-gray-900">Uploading your screenshot...</p>
-              <p className="mt-1 text-xs text-gray-500">This can take a few seconds. Please don&apos;t close this page.</p>
+              <p className="font-bold text-gray-900">Verifying your payment...</p>
+              <p className="mt-1 text-xs text-gray-500">Just a moment. Please don&apos;t close this page.</p>
             </div>
           )}
 
           {step === 'success' && (
             <div className="py-6 text-center" role="status">
               <CheckCircle className="mx-auto mb-3 h-10 w-10" style={{ color: B1 }} />
-              <p className="font-bold text-gray-900">Screenshot received. Welcome to Datespot!</p>
+              <p className="font-bold text-gray-900">Payment received. Welcome to Datespot!</p>
               {confirmed && remaining !== null && (
                 <p className="mx-auto mt-3 w-fit rounded-xl px-3 py-1.5 text-xs font-bold" style={{ background: '#EEF2FF', color: B1 }}>
                   {plan.name} slots left this month: {remaining} / {plan.monthlySlots}
