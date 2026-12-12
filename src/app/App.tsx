@@ -178,6 +178,13 @@ const DIRECT_MEET_IMAGES = [
 type PreviewCategory = 'Group' | 'Direct Meets' | 'Reviews';
 const PREVIEW_CATEGORIES: PreviewCategory[] = ['Group', 'Direct Meets', 'Reviews'];
 // Add category-specific images here as the new gallery assets are supplied.
+const REVIEW_IMAGES = [
+    "/Reviews/Datespot%20Feedback%20Chat%20in%20WhatsApp%20Dark%20Mode-1.png",
+    "/Reviews/Datespot%20Support%20Chat%20Feedback-3.png",
+    "/Reviews/Datespot%20WhatsApp%20Chat%20in%20Dark%20Mode-6.png",
+    "/Reviews/Datespot%20WhatsApp%20Feedback%20Chat-4.png",
+    "/Reviews/WhatsApp%20Feedback%20Chat%20in%20Bangalore-5.png",
+];
 const PREVIEW_IMAGES: Record<PreviewCategory, string[]> = {
   "Group": [
     "/Group/IMG_8452.PNG",
@@ -187,13 +194,7 @@ const PREVIEW_IMAGES: Record<PreviewCategory, string[]> = {
     "/Group/IMG_8457.PNG",
   ],
   "Direct Meets": DIRECT_MEET_IMAGES,
-  "Reviews": [
-    "/Reviews/Datespot%20Feedback%20Chat%20in%20WhatsApp%20Dark%20Mode-1.png",
-    "/Reviews/Datespot%20Support%20Chat%20Feedback-3.png",
-    "/Reviews/Datespot%20WhatsApp%20Chat%20in%20Dark%20Mode-6.png",
-    "/Reviews/Datespot%20WhatsApp%20Feedback%20Chat-4.png",
-    "/Reviews/WhatsApp%20Feedback%20Chat%20in%20Bangalore-5.png",
-  ],
+  "Reviews": REVIEW_IMAGES,
 };
 
 function GroupPreviewSlider({ mobile = false }: { mobile?: boolean }) {
@@ -808,15 +809,15 @@ const SHOT_GAP = 12;
 /** Group media first: a swipeable row of real group screenshots over a blurred backdrop. */
 function MobileHeroMedia() {
   const ref = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<'Group' | 'Direct Meets'>('Group');
+  const [mode, setMode] = useState<'Group' | 'Direct Meets' | 'Reviews'>('Group');
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const step = SHOT_W + SHOT_GAP;
-  const media = mode === 'Group' ? IMAGES : DIRECT_MEET_IMAGES;
-  const isGroup = mode === 'Group';
+  const media = mode === 'Group' ? IMAGES : mode === 'Direct Meets' ? DIRECT_MEET_IMAGES : REVIEW_IMAGES;
+  const isGroup = mode !== 'Direct Meets';
 
   const go = (i: number) => ref.current?.scrollTo({ left: i * step, behavior: 'smooth' });
-  const switchMode = (next: 'Group' | 'Direct Meets') => {
+  const switchMode = (next: 'Group' | 'Direct Meets' | 'Reviews') => {
     if (next === mode) return;
     setMode(next);
     setActive(0);
@@ -852,7 +853,7 @@ function MobileHeroMedia() {
         onScroll={e => setActive(Math.max(0, Math.min(media.length - 1, Math.round(e.currentTarget.scrollLeft / step))))}
         onTouchStart={() => setPaused(true)} onTouchEnd={() => window.setTimeout(() => setPaused(false), 4000)}>
         {media.map((src, i) => (
-          <img key={mode + src} src={src} alt={isGroup ? `Datespot group chat preview ${i + 1}` : `Datespot direct meet ${i + 1}`} width={SHOT_W} height={380}
+          <img key={mode + src} src={src} alt={mode === 'Group' ? `Datespot group chat preview ${i + 1}` : mode === 'Reviews' ? `Datespot member review ${i + 1}` : `Datespot direct meet ${i + 1}`} width={SHOT_W} height={380}
             loading={i === 0 ? 'eager' : 'lazy'} draggable={false}
             className={`shrink-0 rounded-[26px] object-cover transition-all duration-500 ${isGroup ? 'object-top' : 'object-center'}`}
             style={{
@@ -873,11 +874,11 @@ function MobileHeroMedia() {
 
       <div role="tablist" aria-label="Group media" className="relative mx-auto mt-3.5 flex w-fit gap-1 rounded-full p-1"
         style={{ background: 'rgba(16,20,36,.8)', border: '1px solid rgba(255,255,255,.1)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}>
-        {([['Group', Users], ['Direct Meets', MapPin]] as const).map(([label, Icon]) => {
+        {([['Group', Users], ['Direct Meets', MapPin], ['Reviews', Star]] as const).map(([label, Icon]) => {
           const on = mode === label;
           return (
             <button key={label} type="button" role="tab" aria-selected={on} onClick={() => switchMode(label)}
-              className="flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold transition-colors"
+              className="flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-bold transition-colors"
               style={{ color: on ? '#FFFFFF' : '#9AA6C8', background: on ? 'rgba(255,255,255,.14)' : 'transparent' }}>
               <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />{label}
             </button>
