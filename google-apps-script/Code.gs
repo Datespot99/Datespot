@@ -137,7 +137,10 @@ function remainingSlots_(plan) {
   const cap = PLAN_SLOTS[plan];
   const stored = PropertiesService.getScriptProperties().getProperty(usedKey_(plan));
   // Never initialize the value on a GET: concurrent reads cannot reset a deduction.
-  const used = stored === null ? (plan === 'monthly' ? 11 : 0) : Math.max(0, Math.floor(Number(stored)) || 0);
+  const storedUsed = stored === null ? 0 : Math.max(0, Math.floor(Number(stored)) || 0);
+  // Keep the first 11 monthly slots reserved so public availability starts at 14/25,
+  // even when an older stored counter already exists. Never reduce a higher count.
+  const used = plan === 'monthly' ? Math.max(11, storedUsed) : storedUsed;
   return Math.max(0, cap - used);
 }
 
