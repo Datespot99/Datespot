@@ -168,8 +168,15 @@ function GlassBlob({ size, top, left, right, bottom, rotate = 0, rx = '62% 38% 7
 }
 
 // ─── Group Preview Slider ─────────────────────────────────────────────────────
-type PreviewCategory = 'Group' | 'Reviews';
-const PREVIEW_CATEGORIES: PreviewCategory[] = ['Group', 'Reviews'];
+const DIRECT_MEET_IMAGES = [
+  "/Direct%20Meets/700224373_18104842807960597_6945469374557922372_n.jpg",
+  "/Direct%20Meets/RDT_20260727_2358156629055607784070866.jpg",
+  "/Direct%20Meets/RDT_20260809_1425191724017602709332345.jpg",
+  "/Direct%20Meets/RDT_20260814_1604265502324680393758050.jpg",
+  "/Direct%20Meets/RDT_20260814_160625938772001270772049.jpg",
+];
+type PreviewCategory = 'Group' | 'Direct Meets' | 'Reviews';
+const PREVIEW_CATEGORIES: PreviewCategory[] = ['Group', 'Direct Meets', 'Reviews'];
 // Add category-specific images here as the new gallery assets are supplied.
 const PREVIEW_IMAGES: Record<PreviewCategory, string[]> = {
   "Group": [
@@ -179,6 +186,7 @@ const PREVIEW_IMAGES: Record<PreviewCategory, string[]> = {
     "/Group/IMG_8456.PNG",
     "/Group/IMG_8457.PNG",
   ],
+  "Direct Meets": DIRECT_MEET_IMAGES,
   "Reviews": [
     "/Reviews/Datespot%20Feedback%20Chat%20in%20WhatsApp%20Dark%20Mode-1.png",
     "/Reviews/Datespot%20Support%20Chat%20Feedback-3.png",
@@ -213,7 +221,7 @@ function GroupPreviewSlider({ mobile = false }: { mobile?: boolean }) {
 
   // Crossfade the screenshots inside fixed phone frames; avoid sliding full images out of the phone.
   const imageTransition = { duration: 0.48, ease: 'easeInOut' as const };
-  const tabIcons = { Group: Users, Reviews: Star };
+  const tabIcons = { Group: Users, 'Direct Meets': MapPin, Reviews: Star };
   return (
     <section className={mobile ? 'py-6' : 'py-3'}>
       <div className={mobile ? 'w-full' : 'max-w-5xl mx-auto'}>
@@ -325,7 +333,7 @@ function GroupPreviewSlider({ mobile = false }: { mobile?: boolean }) {
 
         {/* Compact segmented category switcher shared by mobile and desktop mockups. */}
         <div role="tablist" aria-label="Preview categories"
-          className="grid grid-cols-4 gap-1 p-1 mt-3 rounded-2xl max-w-[420px] mx-auto"
+          className="grid grid-cols-3 gap-1 p-1 mt-3 rounded-2xl max-w-[420px] mx-auto"
           style={{ background: T.isDark ? 'rgba(255,255,255,.06)' : 'rgba(25,68,241,.055)',
             border: '1px solid rgba(25,68,241,.10)' }}>
           {PREVIEW_CATEGORIES.map(item => {
@@ -800,25 +808,34 @@ const SHOT_GAP = 12;
 /** Group media first: a swipeable row of real group screenshots over a blurred backdrop. */
 function MobileHeroMedia() {
   const ref = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useState<'Group' | 'Direct Meets'>('Group');
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const step = SHOT_W + SHOT_GAP;
+  const media = mode === 'Group' ? IMAGES : DIRECT_MEET_IMAGES;
+  const isGroup = mode === 'Group';
 
   const go = (i: number) => ref.current?.scrollTo({ left: i * step, behavior: 'smooth' });
+  const switchMode = (next: 'Group' | 'Direct Meets') => {
+    if (next === mode) return;
+    setMode(next);
+    setActive(0);
+    ref.current?.scrollTo({ left: 0 });
+  };
 
   useEffect(() => {
     if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const id = window.setInterval(() => {
-      if (!document.hidden) go((active + 1) % IMAGES.length);
+      if (!document.hidden) go((active + 1) % media.length);
     }, 4200);
     return () => window.clearInterval(id);
-  }, [active, paused]);
+  }, [active, paused, media.length]);
 
   return (
     <div className="relative">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[470px] overflow-hidden" aria-hidden="true">
-        {IMAGES.map((src, i) => (
-          <img key={src} src={src} alt=""
+        {media.map((src, i) => (
+          <img key={mode + src} src={src} alt=""
             className="absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700"
             style={{ opacity: i === active ? 0.55 : 0, filter: 'blur(22px) saturate(1.3)', transform: 'scale(1.25)' }} />
         ))}
@@ -832,12 +849,12 @@ function MobileHeroMedia() {
 
       <div ref={ref} className="relative flex overflow-x-auto pb-1 pt-1"
         style={{ gap: SHOT_GAP, paddingInline: `calc(50% - ${SHOT_W / 2}px)`, scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
-        onScroll={e => setActive(Math.max(0, Math.min(IMAGES.length - 1, Math.round(e.currentTarget.scrollLeft / step))))}
+        onScroll={e => setActive(Math.max(0, Math.min(media.length - 1, Math.round(e.currentTarget.scrollLeft / step))))}
         onTouchStart={() => setPaused(true)} onTouchEnd={() => window.setTimeout(() => setPaused(false), 4000)}>
-        {IMAGES.map((src, i) => (
-          <img key={src} src={src} alt={`Datespot group chat preview ${i + 1}`} width={SHOT_W} height={380}
+        {media.map((src, i) => (
+          <img key={mode + src} src={src} alt={isGroup ? `Datespot group chat preview ${i + 1}` : `Datespot direct meet ${i + 1}`} width={SHOT_W} height={380}
             loading={i === 0 ? 'eager' : 'lazy'} draggable={false}
-            className="shrink-0 rounded-[26px] object-cover object-top transition-all duration-500"
+            className={`shrink-0 rounded-[26px] object-cover transition-all duration-500 ${isGroup ? 'object-top' : 'object-center'}`}
             style={{
               width: SHOT_W, height: 380, scrollSnapAlign: 'center',
               border: '1px solid rgba(255,255,255,.16)',
@@ -848,10 +865,24 @@ function MobileHeroMedia() {
       </div>
 
       <div className="relative mt-2 flex justify-center gap-1.5" aria-hidden="true">
-        {IMAGES.map((_, i) => (
+        {media.map((_, i) => (
           <span key={i} className="h-1.5 rounded-full transition-all"
             style={{ width: i === active ? 18 : 6, background: i === active ? '#FFFFFF' : 'rgba(255,255,255,.3)' }} />
         ))}
+      </div>
+
+      <div role="tablist" aria-label="Group media" className="relative mx-auto mt-3.5 flex w-fit gap-1 rounded-full p-1"
+        style={{ background: 'rgba(16,20,36,.8)', border: '1px solid rgba(255,255,255,.1)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}>
+        {([['Group', Users], ['Direct Meets', MapPin]] as const).map(([label, Icon]) => {
+          const on = mode === label;
+          return (
+            <button key={label} type="button" role="tab" aria-selected={on} onClick={() => switchMode(label)}
+              className="flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold transition-colors"
+              style={{ color: on ? '#FFFFFF' : '#9AA6C8', background: on ? 'rgba(255,255,255,.14)' : 'transparent' }}>
+              <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />{label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
