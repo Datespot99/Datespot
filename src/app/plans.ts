@@ -18,7 +18,7 @@ export type Plan = {
 export const PLANS: Plan[] = [
   {
     id: 'monthly', name: 'Monthly', tagline: 'Try Datespot for a month.',
-    amount: 199, duration: '1 month', monthlySlots: 25,
+    amount: 399, duration: '1 month', monthlySlots: 25,
     telegramLink: 'https://t.me/+l2ftLGzTv1w5MTBl',
   },
   {
