@@ -13,7 +13,8 @@ const TIME_ZONE = 'Asia/Kolkata';
 // Monthly slot quota per plan. Counters reset automatically at the start of each
 // calendar month (Asia/Kolkata) because the month is part of the storage key.
 const PLAN_SLOTS = { monthly: 25, six: 50, year: 100 };
-const PLAN_LABELS = { monthly: 'Monthly (Rs 199)', six: '6 Months (Rs 999)', year: 'One Year (Rs 1999)' };
+// Start this month's public availability at 14 of 25 (11 slots already allocated).
+const PLAN_LABELS = { monthly: 'Monthly (Rs 399)', six: '6 Months (Rs 999)', year: 'One Year (Rs 1999)' };
 const USED_PREFIX = 'ds_used_';
 const RECEIPT_PREFIX = 'ds_receipt_';
 const JOIN_PREFIX = 'ds_join2_';
@@ -136,7 +137,7 @@ function remainingSlots_(plan) {
   const cap = PLAN_SLOTS[plan];
   const stored = PropertiesService.getScriptProperties().getProperty(usedKey_(plan));
   // Never initialize the value on a GET: concurrent reads cannot reset a deduction.
-  const used = stored === null ? 0 : Math.max(0, Math.floor(Number(stored)) || 0);
+  const used = stored === null ? (plan === 'monthly' ? 11 : 0) : Math.max(0, Math.floor(Number(stored)) || 0);
   return Math.max(0, cap - used);
 }
 
