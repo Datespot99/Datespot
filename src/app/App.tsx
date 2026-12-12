@@ -727,21 +727,28 @@ function FAQ() {
 }
 
 // Small status pill under the main CTA: total slots still open this month across all plans.
-function SlotsCounter() {
+function SlotsCounter({ onBlue = false }: { onBlue?: boolean }) {
   const T = useT();
   const { slots } = useSlots();
   const total = slots.monthly + slots.six + slots.year;
   return (
     <div role="status" aria-live="polite"
       className="inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold leading-4"
-      style={{
+      style={onBlue ? {
+        color: '#FFFFFF',
+        background: 'rgba(52,211,153,0.10)',
+        border: '1px solid rgba(52,211,153,0.28)',
+      } : {
         color: T.DARK,
         background: T.isDark ? 'rgba(25,68,241,0.10)' : 'rgba(25,68,241,0.06)',
         border: '1px solid rgba(25,68,241,0.24)',
       }}>
-      <span className="w-1.5 h-1.5 shrink-0 rounded-full" style={{ background: B1 }} />
-      <strong className="font-extrabold" style={{ color: B1 }}>{total}</strong>
-      <span>{total === 0 ? 'slots left this month' : 'slots left this month across all plans'}</span>
+      <span className="relative flex h-1.5 w-1.5 shrink-0">
+        {onBlue && <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75" style={{ background: '#34D399' }} />}
+        <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: onBlue ? '#34D399' : B1 }} />
+      </span>
+      <strong className="font-extrabold" style={{ color: onBlue ? '#FFFFFF' : B1 }}>{total}</strong>
+      <span className="whitespace-nowrap">{total === 0 || onBlue ? 'slots left this month' : 'slots left this month across all plans'}</span>
     </div>
   );
 }
@@ -1001,15 +1008,30 @@ function MobileApp() {
         <MobileReviews />
 
         {/* Join now */}
-        <section className="px-4 pt-7">
-          <div className="rounded-3xl p-5 text-center" style={{ background: 'linear-gradient(135deg, #1944F1 0%, #4B3BDB 100%)', boxShadow: '0 16px 40px -18px rgba(25,68,241,.9)' }}>
-            <div className="text-xs font-bold text-white/80">Plans starting at just</div>
-            <div className="mt-0.5 text-4xl font-black leading-none text-white">{LOWEST_PRICE}</div>
-            <motion.button type="button" onClick={openPricing} whileTap={{ scale: 0.97 }}
-              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-extrabold" style={{ color: '#05070D' }}>
-              Join Datespot Now <ArrowRight className="h-4 w-4" />
-            </motion.button>
-            <div className="mt-3"><SlotsCounter /></div>
+        <section className="px-4 pt-6">
+          <div className="relative overflow-hidden rounded-3xl p-4"
+            style={{ background: T.CARD_BG, border: '1px solid rgba(255,255,255,.08)', boxShadow: '0 14px 34px -22px rgba(25,68,241,.8)' }}>
+            <div aria-hidden="true" className="pointer-events-none absolute -left-10 -top-12 h-36 w-36 rounded-full blur-3xl" style={{ background: 'rgba(25,68,241,.45)' }} />
+            <div className="relative flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: T.MUTED }}>Plans from</div>
+                <div className="mt-0.5 flex items-baseline gap-1">
+                  <span className="text-[34px] font-black leading-none text-white" style={{ letterSpacing: '-0.04em' }}>{LOWEST_PRICE}</span>
+                  <span className="text-xs font-bold" style={{ color: T.MUTED }}>/ month</span>
+                </div>
+              </div>
+              <motion.button type="button" onClick={openPricing} whileTap={{ scale: 0.97 }}
+                className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-white pl-5 pr-4 text-sm font-extrabold"
+                style={{ color: '#05070D' }}>
+                Join now <ArrowRight className="h-4 w-4" />
+              </motion.button>
+            </div>
+            <div className="relative mt-3.5 flex items-center justify-between gap-2 border-t pt-3" style={{ borderColor: 'rgba(255,255,255,.08)' }}>
+              <SlotsCounter onBlue />
+              <span className="flex shrink-0 items-center gap-1 text-[10.5px] font-bold" style={{ color: T.MUTED }}>
+                <Shield className="h-3 w-3" style={{ color: '#34D399' }} /> Verified · UPI
+              </span>
+            </div>
           </div>
         </section>
 
