@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { SlotsProvider, useSlots } from './slots';
+import { SlotsProvider, useSlots, useMonthlyReopen } from './slots';
 import PricingSheet from './PricingSheet';
 import PaymentModal from './PaymentModal';
 import { PLANS, formatINR, type PlanId } from './plans';
@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   Play, Pause, Users, X, Star, Mic, Upload, CheckCircle, Loader2,
   MessageCircle, ArrowRight, Sparkles, Flame, Copy,
-  ExternalLink, Phone, MapPin, Shield, Zap,
+  ExternalLink, Phone, MapPin, Shield, Zap, Clock,
   Heart, Camera, UserCheck, Tv2, BellRing,
   Lock, Headphones, ChevronDown,
   CreditCard, Send, Sun, Moon,
@@ -727,6 +727,26 @@ function FAQ() {
 }
 
 // Small status pill under the main CTA: total slots still open this month across all plans.
+function MonthlyReopenChip() {
+  const T = useT();
+  const { closed, label } = useMonthlyReopen();
+  if (!closed) {
+    return (
+      <span className="flex shrink-0 items-center gap-1 text-[10.5px] font-bold" style={{ color: T.MUTED }}>
+        <Shield className="h-3 w-3" style={{ color: '#34D399' }} /> Verified · UPI
+      </span>
+    );
+  }
+  return (
+    <span className="flex shrink-0 flex-col items-end leading-tight" aria-label={`Monthly plan reopens in ${label}`}>
+      <span className="text-[9.5px] font-bold uppercase tracking-[0.1em]" style={{ color: T.MUTED }}>Monthly opens in</span>
+      <span className="flex items-center gap-1 text-[12px] font-extrabold tabular-nums text-white">
+        <Clock className="h-3 w-3" style={{ color: '#8FA8FF' }} />{label}
+      </span>
+    </span>
+  );
+}
+
 function SlotsCounter({ onBlue = false }: { onBlue?: boolean }) {
   const T = useT();
   const { slots } = useSlots();
@@ -1028,9 +1048,7 @@ function MobileApp() {
             </div>
             <div className="relative mt-3.5 flex items-center justify-between gap-2 border-t pt-3" style={{ borderColor: 'rgba(255,255,255,.08)' }}>
               <SlotsCounter onBlue />
-              <span className="flex shrink-0 items-center gap-1 text-[10.5px] font-bold" style={{ color: T.MUTED }}>
-                <Shield className="h-3 w-3" style={{ color: '#34D399' }} /> Verified · UPI
-              </span>
+              <MonthlyReopenChip />
             </div>
           </div>
         </section>

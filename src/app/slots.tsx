@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { FULL_SLOTS, type PlanId, type PlanSlots } from './plans';
 
 // Same deployed Apps Script endpoint used by lead and screenshot submissions.
@@ -13,6 +13,25 @@ type SlotContextValue = {
 };
 
 const SlotsContext = createContext<SlotContextValue | null>(null);
+
+/** Monthly (₹399) slots stay closed until this moment: 1 Jan 2027, 12:00 AM IST (= 31 Dec 2026, 18:30 UTC). */
+export const MONTHLY_REOPEN_AT = Date.UTC(2026, 11, 31, 18, 30, 0);
+
+/** Live countdown to the monthly plan reopening. `closed` turns false once the time is reached. */
+export function useMonthlyReopen() {
+  const [now, setNow] = useState(() => Date.now());
+  const closed = now < MONTHLY_REOPEN_AT;
+  useEffect(() => {
+    if (!closed) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [closed]);
+  const left = Math.max(0, MONTHLY_REOPEN_AT - now);
+  const d = Math.floor(left / 86400000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const hms = `${pad(Math.floor(left / 3600000) % 24)}:${pad(Math.floor(left / 60000) % 60)}:${pad(Math.floor(left / 1000) % 60)}`;
+  return { closed, label: d > 0 ? `${d}d ${hms}` : hms };
+}
 
 function requestStatus(params: Record<string, string>, timeoutMs = 6500): Promise<SlotReply> {
   if (!SHEET_URL) return Promise.reject(new Error('Slot service is temporarily unavailable'));
@@ -145,7 +164,18 @@ export function SlotsProvider({ children }: { children: React.ReactNode }) {
     setIsLive(true);
   }, []);
 
-  return <SlotsContext.Provider value={{ slots, isLive, refresh, setConfirmedSlots }}>{children}</SlotsContext.Provider>;
+  // Keep the monthly plan sold out until it reopens, whatever the server reports.
+  const [monthlyClosed, setMonthlyClosed] = useState(() => Date.now() < MONTHLY_REOPEN_AT);
+  useEffect(() => {
+    if (!monthlyClosed) return;
+    const id = window.setInterval(() => {
+      if (Date.now() >= MONTHLY_REOPEN_AT) setMonthlyClosed(false);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [monthlyClosed]);
+  const shownSlots = useMemo<PlanSlots>(() => (monthlyClosed ? { ...slots, monthly: 0 } : slots), [slots, monthlyClosed]);
+
+  return <SlotsContext.Provider value={{ slots: shownSlots, isLive, refresh, setConfirmedSlots }}>{children}</SlotsContext.Provider>;
 }
 
 export function useSlots(): SlotContextValue {

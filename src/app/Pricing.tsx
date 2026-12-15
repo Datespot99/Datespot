@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Check, CalendarClock, Send, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Check, CalendarClock, Clock, Send, ShieldCheck } from 'lucide-react';
 import { PLANS, formatINR, type Plan, type PlanId } from './plans';
-import { useSlots } from './slots';
+import { useSlots, useMonthlyReopen } from './slots';
 
 export type PricingTheme = { DARK: string; MUTED: string; CARD_BG: string; isDark: boolean };
 
@@ -32,6 +32,7 @@ function CompactPicker({ theme, onChoose }: { theme: PricingTheme; onChoose: (id
   const [picked, setPicked] = useState<PlanId>(slots.six > 0 ? 'six' : firstOpen);
   const plan = PLANS.find(p => p.id === picked)!;
   const soldOut = slots[picked] <= 0;
+  const reopen = useMonthlyReopen();
 
   return (
     <div>
@@ -44,7 +45,7 @@ function CompactPicker({ theme, onChoose }: { theme: PricingTheme; onChoose: (id
           const out = left <= 0;
           const on = picked === p.id;
           return (
-            <button key={p.id} type="button" role="radio" aria-checked={on} disabled={out} onClick={() => setPicked(p.id)}
+            <button key={p.id} type="button" role="radio" aria-checked={on} disabled={out && !(p.id === 'monthly' && reopen.closed)} onClick={() => setPicked(p.id)}
               className="relative flex items-center gap-3 rounded-2xl px-3.5 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50"
               style={{
                 background: on ? (theme.isDark ? 'rgba(25,68,241,.14)' : 'rgba(25,68,241,.06)') : c.surface,
@@ -62,7 +63,7 @@ function CompactPicker({ theme, onChoose }: { theme: PricingTheme; onChoose: (id
                   )}
                 </span>
                 <span className="mt-0.5 block text-[11.5px] font-medium" style={{ color: c.sub }}>
-                  {out ? 'Sold out this month' : `₹${perMonth(p)}/mo · ${left} slots left`}
+                  {out ? (p.id === 'monthly' && reopen.closed ? 'Sold out · reopens 1 Jan' : 'Sold out this month') : `₹${perMonth(p)}/mo · ${left} slots left`}
                 </span>
               </span>
               <span className="text-right">
@@ -79,9 +80,15 @@ function CompactPicker({ theme, onChoose }: { theme: PricingTheme; onChoose: (id
       </div>
 
       <button type="button" disabled={soldOut} onClick={() => onChoose(picked)}
-        className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-extrabold text-white transition-transform enabled:active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50"
-        style={{ background: BLUE }}>
-        {soldOut ? 'Sold out this month' : <>Continue · {formatINR(plan.amount)} <ArrowRight className="h-4 w-4" /></>}
+        className={`mt-3.5 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-extrabold text-white transition-transform enabled:active:scale-[.98] disabled:cursor-not-allowed ${soldOut && picked === 'monthly' && reopen.closed ? '' : 'disabled:opacity-50'}`}
+        style={soldOut && picked === 'monthly' && reopen.closed
+          ? { background: theme.isDark ? 'rgba(25,68,241,.16)' : 'rgba(25,68,241,.08)', border: `1.5px solid ${BLUE}`, color: theme.isDark ? '#FFFFFF' : BLUE }
+          : { background: BLUE }}>
+        {soldOut
+          ? (picked === 'monthly' && reopen.closed
+            ? <><Clock className="h-4 w-4" /> New slots open in <span className="tabular-nums">{reopen.label}</span></>
+            : 'Sold out this month')
+          : <>Continue · {formatINR(plan.amount)} <ArrowRight className="h-4 w-4" /></>}
       </button>
       <p className="mt-2.5 text-center text-[10.5px] font-medium" style={{ color: c.sub }}>
         Non-refundable once the link is delivered ·{' '}
@@ -99,6 +106,8 @@ function PremiumCard({ plan, theme, onChoose, index }: {
   const c = useColors(theme);
   const left = Math.min(slots[plan.id], plan.monthlySlots);
   const soldOut = left <= 0;
+  const reopen = useMonthlyReopen();
+  const timed = soldOut && plan.id === 'monthly' && reopen.closed;
   const pct = Math.round((left / plan.monthlySlots) * 100);
   const hero = !!plan.recommended;
   const unit = plan.id === 'monthly' ? 'per month' : plan.id === 'six' ? 'for 6 months' : 'for 12 months';
@@ -168,11 +177,15 @@ function PremiumCard({ plan, theme, onChoose, index }: {
       </div>
 
       <button type="button" disabled={soldOut} onClick={() => onChoose(plan.id)}
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-extrabold transition-all enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
-        style={hero
+        className={`mt-5 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-extrabold transition-all enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 disabled:cursor-not-allowed ${timed ? '' : 'disabled:opacity-50'}`}
+        style={timed
+          ? { background: theme.isDark ? 'rgba(25,68,241,.16)' : 'rgba(25,68,241,.08)', color: theme.isDark ? '#FFFFFF' : BLUE, border: `1.5px solid ${BLUE}` }
+          : hero
           ? { background: BLUE, color: '#FFFFFF', boxShadow: '0 10px 24px -8px rgba(25,68,241,.7)' }
           : { background: 'transparent', color: c.ink, border: `1.5px solid ${theme.isDark ? 'rgba(255,255,255,.3)' : 'rgba(10,10,10,.8)'}` }}>
-        {soldOut ? 'Sold out this month' : <>Get {plan.name} <ArrowRight className="h-4 w-4" /></>}
+        {timed
+          ? <><Clock className="h-4 w-4" /> New slots open in <span className="tabular-nums">{reopen.label}</span></>
+          : soldOut ? 'Sold out this month' : <>Get {plan.name} <ArrowRight className="h-4 w-4" /></>}
       </button>
     </motion.article>
   );
