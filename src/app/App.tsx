@@ -836,7 +836,7 @@ function MobileHeroMedia() {
     <div className="relative">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[470px] overflow-hidden" aria-hidden="true">
         {media.map((src, i) => (
-          <img key={src} src={src} alt=""
+          <img key={src} src={`${src}?v=3`} alt=""
             className="absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700"
             style={{ opacity: i === active ? 0.55 : 0, filter: 'blur(22px) saturate(1.3)', transform: 'scale(1.25)' }} />
         ))}
@@ -853,7 +853,7 @@ function MobileHeroMedia() {
         onScroll={e => setActive(Math.max(0, Math.min(media.length - 1, Math.round(e.currentTarget.scrollLeft / step))))}
         onTouchStart={() => setPaused(true)} onTouchEnd={() => window.setTimeout(() => setPaused(false), 4000)}>
         {media.map((src, i) => (
-          <img key={src} src={src} alt={`Datespot group chat preview ${i + 1}`} width={SHOT_W} height={380}
+          <img key={src} src={`${src}?v=3`} alt={`Datespot group chat preview ${i + 1}`} width={SHOT_W} height={380}
             loading={i === 0 ? 'eager' : 'lazy'} draggable={false}
             className={`shrink-0 rounded-[26px] object-cover transition-all duration-500 object-top`}
             style={{
