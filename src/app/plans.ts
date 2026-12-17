@@ -23,12 +23,12 @@ export const PLANS: Plan[] = [
   },
   {
     id: 'six', name: '6 Months', tagline: 'Save more, stay longer.',
-    amount: 999, original: 1199, savings: 200, duration: '6 months', monthlySlots: 50,
+    amount: 999, original: 2394, savings: 1395, duration: '6 months', monthlySlots: 50,
     telegramLink: 'https://t.me/+oFzv_8FsXsM1YzA1', recommended: true,
   },
   {
     id: 'year', name: 'One Year', tagline: 'Lowest price per month.',
-    amount: 1999, original: 2399, savings: 400, duration: '12 months', monthlySlots: 100,
+    amount: 1999, original: 4788, savings: 2789, duration: '12 months', monthlySlots: 100,
     telegramLink: 'https://t.me/+g_5HvOxp_kE5NTM1',
   },
 ];
