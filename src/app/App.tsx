@@ -65,9 +65,8 @@ const ThemeCtx = React.createContext<{ theme: TTheme; toggle: () => void }>({
 const useT = (): TTheme => React.useContext(ThemeCtx).theme;
 // Dot-grid page background (white dots on dark, blue dots on light)
 const dotGridStyle = (T: TTheme): React.CSSProperties => ({
-  backgroundColor: T.DOT_BG,
-  backgroundImage: `radial-gradient(${T.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(25,68,241,0.20)'} 1px, transparent 1.2px)`,
-  backgroundSize: '24px 24px',
+  backgroundColor: '#FFFFFF',
+  backgroundImage: 'none',
 });
 
 function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -105,13 +104,14 @@ const CARD_BG = DARK_THEME.CARD_BG;
 const DOT_BG  = DARK_THEME.DOT_BG;
 
 const FEAT: { icon: React.ElementType; title: string; desc: string; badge?: string; c1: string; c2: string }[] = [
-  { icon: MessageCircle, title: 'Group Chat',         desc: 'Daily active members',        c1: '#3B82F6', c2: '#06B6D4' },
-  { icon: Phone,         title: 'Voice Calls',        desc: 'Talk before you meet',        c1: '#FF6B6B', c2: '#FF8E53' },
-  { icon: MapPin,        title: 'Direct Meets',       desc: 'Arrange real-life meetups',   c1: '#10B981', c2: '#34D399' },
-  { icon: Flame,         title: '18+ Exclusive',      desc: 'Photos, videos & more',       c1: '#EF4444', c2: '#F97316', badge: '18+' },
+  { icon: MessageCircle, title: 'Daily Chatting', desc: 'Chat with active members every day', c1: '#3B82F6', c2: '#06B6D4' },
+  { icon: Phone, title: 'Video & Voice calls', desc: 'Connect face-to-face or by voice', c1: '#FF6B6B', c2: '#FF8E53' },
+  { icon: MapPin, title: 'Real meets', desc: 'Meet people in real life', c1: '#10B981', c2: '#34D399' },
+  { icon: Users, title: 'Genuine Community', desc: 'Be part of a genuine community', c1: '#8B5CF6', c2: '#A78BFA' },
+  { icon: ShieldCheck, title: 'Friendly admins to help you', desc: 'Our admins are here when you need help', c1: '#F59E0B', c2: '#FBBF24' },
 ];
 
-const IMAGES   = ['/group-preview-1.webp', '/group-preview-2.webp', '/group-preview-3.webp', '/group-preview-4.webp'];
+const IMAGES   = ['/Group/IMG_8452.PNG', '/Group/IMG_8453.PNG', '/Group/IMG_8454.PNG', '/Group/IMG_8456.PNG', '/Group/IMG_8457.PNG'];
 const VIDEOS   = ['https://player.vimeo.com/video/1182421154', 'https://player.vimeo.com/video/1182421156'];
 const QUESTIONS = ['Is this genuine?', 'How much is entry fee?', 'Refunds available?', 'Genuine Bangalore girls?', 'How to join?'];
 const AUDIO_FILES = [null, null, null, faq4Audio, faq5Audio];
@@ -168,16 +168,8 @@ function GlassBlob({ size, top, left, right, bottom, rotate = 0, rx = '62% 38% 7
 }
 
 // ─── Group Preview Slider ─────────────────────────────────────────────────────
-const DIRECT_MEET_IMAGES = [
-  "/Direct%20Meets/700224373_18104842807960597_6945469374557922372_n.jpg",
-  "/Direct%20Meets/RDT_20260727_2358156629055607784070866.jpg",
-  "/Direct%20Meets/RDT_20260809_1425191724017602709332345.jpg",
-  "/Direct%20Meets/RDT_20260814_1604265502324680393758050.jpg",
-  "/Direct%20Meets/RDT_20260814_160625938772001270772049.jpg",
-];
-type PreviewCategory = 'Group' | 'Direct Meets' | 'Reviews';
-const PREVIEW_CATEGORIES: PreviewCategory[] = ['Group', 'Direct Meets', 'Reviews'];
-// Add category-specific images here as the new gallery assets are supplied.
+type PreviewCategory = 'Group';
+const PREVIEW_CATEGORIES: PreviewCategory[] = ['Group'];
 const PREVIEW_IMAGES: Record<PreviewCategory, string[]> = {
   "Group": [
     "/Group/IMG_8452.PNG",
@@ -185,14 +177,6 @@ const PREVIEW_IMAGES: Record<PreviewCategory, string[]> = {
     "/Group/IMG_8454.PNG",
     "/Group/IMG_8456.PNG",
     "/Group/IMG_8457.PNG",
-  ],
-  "Direct Meets": DIRECT_MEET_IMAGES,
-  "Reviews": [
-    "/Reviews/Datespot%20Feedback%20Chat%20in%20WhatsApp%20Dark%20Mode-1.png",
-    "/Reviews/Datespot%20Support%20Chat%20Feedback-3.png",
-    "/Reviews/Datespot%20WhatsApp%20Chat%20in%20Dark%20Mode-6.png",
-    "/Reviews/Datespot%20WhatsApp%20Feedback%20Chat-4.png",
-    "/Reviews/WhatsApp%20Feedback%20Chat%20in%20Bangalore-5.png",
   ],
 };
 
@@ -221,7 +205,7 @@ function GroupPreviewSlider({ mobile = false }: { mobile?: boolean }) {
 
   // Crossfade the screenshots inside fixed phone frames; avoid sliding full images out of the phone.
   const imageTransition = { duration: 0.48, ease: 'easeInOut' as const };
-  const tabIcons = { Group: Users, 'Direct Meets': MapPin, Reviews: Star };
+  const tabIcons = { Group: Users };
   return (
     <section className={mobile ? 'py-6' : 'py-3'}>
       <div className={mobile ? 'w-full' : 'max-w-5xl mx-auto'}>
@@ -835,21 +819,13 @@ const SHOT_GAP = 12;
 /** Group media first: a swipeable row of real group screenshots over a blurred backdrop. */
 function MobileHeroMedia() {
   const ref = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<'Group' | 'Direct Meets'>('Group');
+  
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const step = SHOT_W + SHOT_GAP;
-  const media = mode === 'Group' ? IMAGES : DIRECT_MEET_IMAGES;
-  const isGroup = mode === 'Group';
+  const media = IMAGES;
 
   const go = (i: number) => ref.current?.scrollTo({ left: i * step, behavior: 'smooth' });
-  const switchMode = (next: 'Group' | 'Direct Meets') => {
-    if (next === mode) return;
-    setMode(next);
-    setActive(0);
-    ref.current?.scrollTo({ left: 0 });
-  };
-
   useEffect(() => {
     if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const id = window.setInterval(() => {
@@ -862,7 +838,7 @@ function MobileHeroMedia() {
     <div className="relative">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[470px] overflow-hidden" aria-hidden="true">
         {media.map((src, i) => (
-          <img key={mode + src} src={src} alt=""
+          <img key={src} src={src} alt=""
             className="absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700"
             style={{ opacity: i === active ? 0.55 : 0, filter: 'blur(22px) saturate(1.3)', transform: 'scale(1.25)' }} />
         ))}
@@ -879,9 +855,9 @@ function MobileHeroMedia() {
         onScroll={e => setActive(Math.max(0, Math.min(media.length - 1, Math.round(e.currentTarget.scrollLeft / step))))}
         onTouchStart={() => setPaused(true)} onTouchEnd={() => window.setTimeout(() => setPaused(false), 4000)}>
         {media.map((src, i) => (
-          <img key={mode + src} src={src} alt={isGroup ? `Datespot group chat preview ${i + 1}` : `Datespot direct meet ${i + 1}`} width={SHOT_W} height={380}
+          <img key={mode + src} src={src} alt={`Datespot group chat preview ${i + 1}`} width={SHOT_W} height={380}
             loading={i === 0 ? 'eager' : 'lazy'} draggable={false}
-            className={`shrink-0 rounded-[26px] object-cover transition-all duration-500 ${isGroup ? 'object-top' : 'object-center'}`}
+            className={`shrink-0 rounded-[26px] object-cover transition-all duration-500 object-top`}
             style={{
               width: SHOT_W, height: 380, scrollSnapAlign: 'center',
               border: '1px solid rgba(255,255,255,.16)',
@@ -898,19 +874,6 @@ function MobileHeroMedia() {
         ))}
       </div>
 
-      <div role="tablist" aria-label="Group media" className="relative mx-auto mt-3.5 flex w-fit gap-1 rounded-full p-1"
-        style={{ background: 'rgba(16,20,36,.8)', border: '1px solid rgba(255,255,255,.1)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}>
-        {([['Group', Users], ['Direct Meets', MapPin]] as const).map(([label, Icon]) => {
-          const on = mode === label;
-          return (
-            <button key={label} type="button" role="tab" aria-selected={on} onClick={() => switchMode(label)}
-              className="flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold transition-colors"
-              style={{ color: on ? '#FFFFFF' : '#9AA6C8', background: on ? 'rgba(255,255,255,.14)' : 'transparent' }}>
-              <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />{label}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }
