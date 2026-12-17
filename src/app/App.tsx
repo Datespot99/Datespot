@@ -254,7 +254,7 @@ function GroupPreviewSlider({ mobile = false }: { mobile?: boolean }) {
                     <div className="relative w-full h-full overflow-hidden rounded-[23px] bg-black p-[3px]">
                       <div className="relative h-full w-full overflow-hidden rounded-[20px] bg-white">
                         <AnimatePresence initial={false}>
-                          <motion.img key={category + index} src={images[index]} alt=""
+                          <motion.img key={category + index} src={`${images[index]}?v=2`} alt="" loading="eager"
                             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                             transition={imageTransition}
                             className="absolute inset-0 w-full h-full object-cover" />
@@ -276,7 +276,8 @@ function GroupPreviewSlider({ mobile = false }: { mobile?: boolean }) {
                 <div className="relative w-full h-full overflow-hidden rounded-[28px] bg-black p-[3px]">
                   <div className="relative w-full h-full overflow-hidden rounded-[25px] bg-white">
                     <AnimatePresence initial={false}>
-                      <motion.img key={category + current} src={images[current]}
+                      <motion.img key={category + current} src={`${images[current]}?v=2`}
+                        loading="eager"
                         alt={`${category} preview ${current + 1}`}
                         initial={{ opacity: 0, scale: 1.035 }} animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: .99 }}
@@ -315,22 +316,19 @@ function GroupPreviewSlider({ mobile = false }: { mobile?: boolean }) {
           </div>
         )}
 
-        {/* Compact segmented category switcher shared by mobile and desktop mockups. */}
-        <div role="tablist" aria-label="Preview categories"
-          className="grid grid-cols-3 gap-1 p-1 mt-3 rounded-2xl max-w-[420px] mx-auto"
-          style={{ background: T.isDark ? 'rgba(255,255,255,.06)' : 'rgba(25,68,241,.055)',
-            border: '1px solid rgba(25,68,241,.10)' }}>
+        {/* Only Group previews remain, so show one compact pill instead of an empty segmented bar. */}
+        <div role="tablist" aria-label="Preview categories" className="flex justify-center mt-3">
           {PREVIEW_CATEGORIES.map(item => {
             const Icon = tabIcons[item];
             const active = category === item;
             return <button key={item} type="button" role="tab" aria-selected={active}
               onClick={() => selectCategory(item)}
-              className="min-w-0 flex items-center justify-center gap-1 rounded-xl py-2 px-0.5 font-extrabold whitespace-nowrap transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-              style={{ fontSize: 'clamp(9px, 2.35vw, 11px)', letterSpacing: '-0.025em',
+              className="min-w-[132px] flex items-center justify-center gap-2 rounded-full py-2.5 px-5 font-extrabold whitespace-nowrap transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ fontSize: 11, letterSpacing: '-0.025em',
                 background: active ? 'linear-gradient(135deg, #1944F1, #355CFF)' : 'transparent',
                 color: active ? '#fff' : T.DARK,
-                boxShadow: active ? '0 3px 10px rgba(25,68,241,.22)' : 'none' }}>
-              <Icon className="w-3 h-3 shrink-0" strokeWidth={active ? 2.5 : 2} />
+                boxShadow: active ? '0 4px 14px rgba(25,68,241,.24)' : 'none' }}>
+              <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={active ? 2.5 : 2} />
               <span>{item}</span>
             </button>;
           })}
