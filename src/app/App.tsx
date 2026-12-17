@@ -111,7 +111,7 @@ const FEAT: { icon: React.ElementType; title: string; desc: string; badge?: stri
   { icon: Shield, title: 'Friendly admins to help you', desc: 'Our admins are here when you need help', c1: '#F59E0B', c2: '#FBBF24' },
 ];
 
-const IMAGES   = ['/Group/IMG_8452.PNG', '/Group/IMG_8453.PNG', '/Group/IMG_8454.PNG', '/Group/IMG_8456.PNG', '/Group/IMG_8457.PNG'];
+const IMAGES   = ['/New%20Image%201.PNG', '/New%20Image%202.PNG', '/New%20Image%203.PNG', '/New%20Image%204.PNG', '/New%20Image%205.PNG', '/New%20Image%206.PNG'];
 const VIDEOS   = ['https://player.vimeo.com/video/1182421154', 'https://player.vimeo.com/video/1182421156'];
 const QUESTIONS = ['Is this genuine?', 'How much is entry fee?', 'Refunds available?', 'Genuine Bangalore girls?', 'How to join?'];
 const AUDIO_FILES = [null, null, null, faq4Audio, faq5Audio];
@@ -172,11 +172,12 @@ type PreviewCategory = 'Group';
 const PREVIEW_CATEGORIES: PreviewCategory[] = ['Group'];
 const PREVIEW_IMAGES: Record<PreviewCategory, string[]> = {
   "Group": [
-    "/Group/IMG_8452.PNG",
-    "/Group/IMG_8453.PNG",
-    "/Group/IMG_8454.PNG",
-    "/Group/IMG_8456.PNG",
-    "/Group/IMG_8457.PNG",
+    "/New%20Image%201.PNG",
+    "/New%20Image%202.PNG",
+    "/New%20Image%203.PNG",
+    "/New%20Image%204.PNG",
+    "/New%20Image%205.PNG",
+    "/New%20Image%206.PNG",
   ],
 };
 
@@ -254,7 +255,7 @@ function GroupPreviewSlider({ mobile = false }: { mobile?: boolean }) {
                     <div className="relative w-full h-full overflow-hidden rounded-[23px] bg-black p-[3px]">
                       <div className="relative h-full w-full overflow-hidden rounded-[20px] bg-white">
                         <AnimatePresence initial={false}>
-                          <motion.img key={category + index} src={`${images[index]}?v=2`} alt="" loading="eager"
+                          <motion.img key={category + index} src={`${images[index]}?v=4`} alt="" loading="eager"
                             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                             transition={imageTransition}
                             className="absolute inset-0 w-full h-full object-cover" />
@@ -276,7 +277,7 @@ function GroupPreviewSlider({ mobile = false }: { mobile?: boolean }) {
                 <div className="relative w-full h-full overflow-hidden rounded-[28px] bg-black p-[3px]">
                   <div className="relative w-full h-full overflow-hidden rounded-[25px] bg-white">
                     <AnimatePresence initial={false}>
-                      <motion.img key={category + current} src={`${images[current]}?v=2`}
+                      <motion.img key={category + current} src={`${images[current]}?v=4`}
                         loading="eager"
                         alt={`${category} preview ${current + 1}`}
                         initial={{ opacity: 0, scale: 1.035 }} animate={{ opacity: 1, scale: 1 }}
@@ -836,7 +837,7 @@ function MobileHeroMedia() {
     <div className="relative">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[470px] overflow-hidden" aria-hidden="true">
         {media.map((src, i) => (
-          <img key={src} src={`${src}?v=3`} alt=""
+          <img key={src} src={`${src}?v=4`} alt=""
             className="absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700"
             style={{ opacity: i === active ? 0.55 : 0, filter: 'blur(22px) saturate(1.3)', transform: 'scale(1.25)' }} />
         ))}
@@ -853,7 +854,7 @@ function MobileHeroMedia() {
         onScroll={e => setActive(Math.max(0, Math.min(media.length - 1, Math.round(e.currentTarget.scrollLeft / step))))}
         onTouchStart={() => setPaused(true)} onTouchEnd={() => window.setTimeout(() => setPaused(false), 4000)}>
         {media.map((src, i) => (
-          <img key={src} src={`${src}?v=3`} alt={`Datespot group chat preview ${i + 1}`} width={SHOT_W} height={380}
+          <img key={src} src={`${src}?v=4`} alt={`Datespot group chat preview ${i + 1}`} width={SHOT_W} height={380}
             loading={i === 0 ? 'eager' : 'lazy'} draggable={false}
             className={`shrink-0 rounded-[26px] object-cover transition-all duration-500 object-top`}
             style={{
