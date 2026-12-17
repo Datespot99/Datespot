@@ -108,7 +108,7 @@ const FEAT: { icon: React.ElementType; title: string; desc: string; badge?: stri
   { icon: Phone, title: 'Video & Voice calls', desc: 'Connect face-to-face or by voice', c1: '#FF6B6B', c2: '#FF8E53' },
   { icon: MapPin, title: 'Real meets', desc: 'Meet people in real life', c1: '#10B981', c2: '#34D399' },
   { icon: Users, title: 'Genuine Community', desc: 'Be part of a genuine community', c1: '#8B5CF6', c2: '#A78BFA' },
-  { icon: ShieldCheck, title: 'Friendly admins to help you', desc: 'Our admins are here when you need help', c1: '#F59E0B', c2: '#FBBF24' },
+  { icon: Shield, title: 'Friendly admins to help you', desc: 'Our admins are here when you need help', c1: '#F59E0B', c2: '#FBBF24' },
 ];
 
 const IMAGES   = ['/Group/IMG_8452.PNG', '/Group/IMG_8453.PNG', '/Group/IMG_8454.PNG', '/Group/IMG_8456.PNG', '/Group/IMG_8457.PNG'];
@@ -842,12 +842,12 @@ function MobileHeroMedia() {
             className="absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700"
             style={{ opacity: i === active ? 0.55 : 0, filter: 'blur(22px) saturate(1.3)', transform: 'scale(1.25)' }} />
         ))}
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(5,7,13,.35) 0%, rgba(5,7,13,.1) 40%, #05070D 100%)' }} />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,.15) 0%, rgba(255,255,255,.05) 40%, #FFFFFF 100%)' }} />
       </div>
 
       <div className="relative flex items-center justify-center gap-2.5 pt-[max(14px,env(safe-area-inset-top))] pb-3">
         <img src="/datespot-logo.webp" alt="" width={28} height={28} className="h-7 w-7 rounded-lg" />
-        <span className="text-[17px] font-extrabold tracking-tight text-white">Datespot</span>
+        <span className="text-[17px] font-extrabold tracking-tight text-slate-900">Datespot</span>
       </div>
 
       <div ref={ref} className="relative flex overflow-x-auto pb-1 pt-1"
@@ -855,12 +855,12 @@ function MobileHeroMedia() {
         onScroll={e => setActive(Math.max(0, Math.min(media.length - 1, Math.round(e.currentTarget.scrollLeft / step))))}
         onTouchStart={() => setPaused(true)} onTouchEnd={() => window.setTimeout(() => setPaused(false), 4000)}>
         {media.map((src, i) => (
-          <img key={mode + src} src={src} alt={`Datespot group chat preview ${i + 1}`} width={SHOT_W} height={380}
+          <img key={src} src={src} alt={`Datespot group chat preview ${i + 1}`} width={SHOT_W} height={380}
             loading={i === 0 ? 'eager' : 'lazy'} draggable={false}
             className={`shrink-0 rounded-[26px] object-cover transition-all duration-500 object-top`}
             style={{
               width: SHOT_W, height: 380, scrollSnapAlign: 'center',
-              border: '1px solid rgba(255,255,255,.16)',
+              border: '1px solid rgba(15,23,42,.12)',
               boxShadow: '0 18px 40px -16px rgba(0,0,0,.8)',
               opacity: i === active ? 1 : 0.55, transform: `scale(${i === active ? 1 : 0.92})`,
             }} />
@@ -870,7 +870,7 @@ function MobileHeroMedia() {
       <div className="relative mt-2 flex justify-center gap-1.5" aria-hidden="true">
         {media.map((_, i) => (
           <span key={i} className="h-1.5 rounded-full transition-all"
-            style={{ width: i === active ? 18 : 6, background: i === active ? '#FFFFFF' : 'rgba(255,255,255,.3)' }} />
+            style={{ width: i === active ? 18 : 6, background: i === active ? '#1944F1' : 'rgba(15,23,42,.2)' }} />
         ))}
       </div>
 
